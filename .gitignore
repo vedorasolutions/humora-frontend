@@ -1,0 +1,15 @@
+node_modules/
+.next/
+out/
+build/
+storybook-static/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
