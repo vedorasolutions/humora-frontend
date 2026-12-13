@@ -5,6 +5,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { ApiError, apiRequest } from '@/lib/api-client';
 import { getSession } from '@/lib/auth-api';
+import { StatusBadge, useList, ConfirmButton } from '@/components/ui/workspace';
+import { PageHeader } from '@/components/ui/workspace';
+import { useAccess } from '@/features/workspace/navigation';
 import { Button } from '@/components/ui/button';
 
 interface Branch {
@@ -73,30 +76,37 @@ export function TenantAdminPage() {
     queryFn: getSession,
     retry: false,
   });
+  const can = useAccess();
   const members = useQuery({
-    queryKey: queryKeys.members,
+    queryKey: [...queryKeys.members, session.data?.session.id],
+    enabled: can('members.read'),
     queryFn: () => apiRequest<Member[]>('/tenant-admin/members'),
   });
   const invitations = useQuery({
-    queryKey: queryKeys.invitations,
+    queryKey: [...queryKeys.invitations, session.data?.session.id],
+    enabled: can('members.read'),
     queryFn: () => apiRequest<Invitation[]>('/tenant-admin/invitations'),
   });
   const branches = useQuery({
-    queryKey: queryKeys.branches,
+    queryKey: [...queryKeys.branches, session.data?.session.id],
+    enabled: can('branches.read'),
     queryFn: () => apiRequest<Branch[]>('/tenant-admin/branches'),
   });
   const roles = useQuery({
-    queryKey: queryKeys.roles,
+    queryKey: [...queryKeys.roles, session.data?.session.id],
+    enabled: can('roles.read'),
     queryFn: () => apiRequest<Role[]>('/tenant-admin/roles'),
   });
   const permissions = useQuery({
-    queryKey: queryKeys.permissions,
+    queryKey: [...queryKeys.permissions, session.data?.session.id],
+    enabled: can('roles.read'),
     queryFn: () => apiRequest<Permission[]>('/tenant-admin/permissions'),
   });
 
   const invalidateAdminData = async () => {
     await Promise.all(
       [
+        ['workspace'],
         queryKeys.members,
         queryKeys.invitations,
         queryKeys.branches,
@@ -201,80 +211,58 @@ export function TenantAdminPage() {
     onError: showMutationError,
   });
 
-  const hasForbiddenError = [
-    members.error,
-    invitations.error,
-    branches.error,
-    roles.error,
-    permissions.error,
-  ].some((error) => error instanceof ApiError && error.status === 403);
   const dataError = [members, invitations, branches, roles, permissions].find(
     (query) => query.isError,
   )?.error;
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-6xl px-6 py-10 sm:px-10">
-      <header className="mb-10 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">
-            Tenant administration
-          </p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">
-            HUMORA HRMS
-          </h1>
-          <p className="mt-2 text-sm text-muted">
-            {session.data?.user.email ?? 'Manage tenant access'}
-          </p>
-        </div>
+    <main>
+      <PageHeader
+        title="Administration"
+        subtitle="Members, invitations and access"
+      >
         <Button
           onClick={() => void queryClient.invalidateQueries()}
           variant="outline"
         >
           Refresh
         </Button>
-      </header>
-
-      {hasForbiddenError ? (
-        <section className="rounded-xl border border-border bg-surface p-6">
-          <h2 className="text-lg font-semibold text-white">
-            Administration access required
-          </h2>
-          <p className="mt-2 text-sm text-muted">
-            Your tenant role does not include permission to view this
-            administration area.
+      </PageHeader>
+      <div className="space-y-6">
+        {dataError && (
+          <p className="text-sm text-rose-700" role="alert">
+            {getErrorMessage(dataError)}
           </p>
-        </section>
-      ) : (
-        <div className="space-y-8">
-          {dataError && (
-            <p className="text-sm text-rose-200" role="alert">
-              {getErrorMessage(dataError)}
-            </p>
-          )}
-          {(members.isPending ||
-            invitations.isPending ||
-            branches.isPending ||
-            roles.isPending ||
-            permissions.isPending) && (
-            <p className="text-sm text-muted" role="status">
-              Loading tenant administration…
-            </p>
-          )}
+        )}
+        {(members.isLoading ||
+          invitations.isLoading ||
+          branches.isLoading ||
+          roles.isLoading ||
+          permissions.isLoading) && (
+          <p className="text-sm text-muted" role="status">
+            Loading tenant administration…
+          </p>
+        )}
 
-          <section className="grid gap-6 lg:grid-cols-2">
+        <section className="grid gap-6 empty:hidden lg:grid-cols-2">
+          {can('members.invite') && (
             <InviteMemberForm
               branches={branches.data ?? []}
               isPending={invite.isPending}
               onSubmit={(input) => invite.mutate(input)}
             />
+          )}
+          {can('branches.manage') && (
             <CreateBranchForm
               isPending={createBranch.isPending}
               onSubmit={(input) => createBranch.mutate(input)}
             />
-          </section>
+          )}
+        </section>
 
+        {can('members.read') && (
           <section className="rounded-xl border border-border bg-surface p-6">
-            <h2 className="text-lg font-semibold text-white">
+            <h2 className="text-lg font-semibold text-foreground">
               Pending invitations
             </h2>
             <div className="mt-4 divide-y divide-border">
@@ -284,29 +272,32 @@ export function TenantAdminPage() {
                   key={invitation.id}
                 >
                   <div>
-                    <p className="text-sm font-medium text-slate-100">
+                    <p className="text-sm font-medium text-foreground">
                       {invitation.email}
                     </p>
                     <p className="mt-1 text-xs text-muted">
                       Expires {new Date(invitation.expiresAt).toLocaleString()}
                     </p>
                   </div>
-                  <div className="flex gap-2">
-                    <Button
-                      disabled={resend.isPending}
-                      onClick={() => resend.mutate(invitation.id)}
-                      variant="outline"
-                    >
-                      Resend
-                    </Button>
-                    <Button
-                      disabled={revoke.isPending}
-                      onClick={() => revoke.mutate(invitation.id)}
-                      variant="outline"
-                    >
-                      Revoke
-                    </Button>
-                  </div>
+                  {can('members.invite') && (
+                    <div className="flex gap-2">
+                      <Button
+                        disabled={resend.isPending}
+                        onClick={() => resend.mutate(invitation.id)}
+                        variant="outline"
+                      >
+                        Resend
+                      </Button>
+                      <ConfirmButton
+                        label="Revoke"
+                        message={
+                          'Revoke the invitation for ' + invitation.email + '?'
+                        }
+                        disabled={revoke.isPending}
+                        onConfirm={() => revoke.mutate(invitation.id)}
+                      />
+                    </div>
+                  )}
                 </div>
               ))}
               {invitations.data?.length === 0 && (
@@ -316,7 +307,9 @@ export function TenantAdminPage() {
               )}
             </div>
           </section>
+        )}
 
+        {can('members.read') && (
           <MembersSection
             branches={branches.data ?? []}
             currentMembershipId={session.data?.session.membershipId ?? ''}
@@ -335,7 +328,9 @@ export function TenantAdminPage() {
             }
             roles={roles.data ?? []}
           />
+        )}
 
+        {can('roles.read') && (
           <RolesSection
             isCreating={createRole.isPending}
             isUpdating={updateRolePermissions.isPending}
@@ -346,8 +341,8 @@ export function TenantAdminPage() {
             permissions={permissions.data ?? []}
             roles={roles.data ?? []}
           />
-        </div>
-      )}
+        )}
+      </div>
     </main>
   );
 }
@@ -358,7 +353,7 @@ function Panel({
 }: Readonly<{ title: string; children: React.ReactNode }>) {
   return (
     <section className="rounded-xl border border-border bg-surface p-6">
-      <h2 className="text-lg font-semibold text-white">{title}</h2>
+      <h2 className="text-lg font-semibold text-foreground">{title}</h2>
       <div className="mt-4">{children}</div>
     </section>
   );
@@ -391,7 +386,7 @@ function InviteMemberForm({
       <form className="space-y-3" onSubmit={submit}>
         <input
           aria-label="Member name"
-          className="w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white"
+          className="w-full field"
           maxLength={120}
           onChange={(event) => setName(event.target.value)}
           placeholder="Full name"
@@ -400,7 +395,7 @@ function InviteMemberForm({
         />
         <input
           aria-label="Member email"
-          className="w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white"
+          className="w-full field"
           onChange={(event) => setEmail(event.target.value)}
           placeholder="Work email"
           required
@@ -413,7 +408,7 @@ function InviteMemberForm({
           </legend>
           {branches.map((branch) => (
             <label
-              className="flex items-center gap-2 text-sm text-slate-200"
+              className="flex items-center gap-2 text-sm text-foreground"
               key={branch.id}
             >
               <input
@@ -462,7 +457,7 @@ function CreateBranchForm({
       <form className="flex flex-col gap-3 sm:flex-row" onSubmit={submit}>
         <input
           aria-label="Branch code"
-          className="min-w-0 flex-1 rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white"
+          className="min-w-0 flex-1 field"
           maxLength={64}
           onChange={(event) =>
             setCode(
@@ -475,7 +470,7 @@ function CreateBranchForm({
         />
         <input
           aria-label="Branch name"
-          className="min-w-0 flex-1 rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white"
+          className="min-w-0 flex-1 field"
           maxLength={160}
           onChange={(event) => setName(event.target.value)}
           placeholder="Branch name"
@@ -513,8 +508,12 @@ function MembersSection({
   onAssignRoles: (membershipId: string, roleIds: string[]) => void;
   onAssignBranches: (membershipId: string, branchIds: string[]) => void;
 }>) {
+  const list = useList(members, (m) =>
+    [m.user.name, m.user.email, m.status].join(' '),
+  );
   return (
     <Panel title="Members">
+      {list.controls}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] text-left text-sm">
           <thead className="text-xs uppercase tracking-wide text-muted">
@@ -527,7 +526,7 @@ function MembersSection({
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {members.map((member) => (
+            {list.rows.map((member) => (
               <MemberRow
                 branches={branches}
                 currentMembershipId={currentMembershipId}
@@ -591,104 +590,120 @@ function MemberRow({
   const [branchIds, setBranchIds] = useState(
     member.branches.map((assignment) => assignment.branch.id),
   );
+  const can = useAccess();
+  const editRoles = can('roles.read') && can('roles.manage');
+  const editBranches = can('members.update') && can('branches.read');
   const active = member.status === 'ACTIVE';
 
   return (
     <tr>
       <td className="py-3 pr-4">
-        <p className="font-medium text-slate-100">{member.user.name}</p>
+        <p className="font-medium text-foreground">{member.user.name}</p>
         <p className="mt-1 text-xs text-muted">{member.user.email}</p>
       </td>
-      <td className="py-3 pr-4 text-slate-300">{member.status}</td>
-      <td className="py-3 pr-4 text-slate-300">
+      <td className="py-3 pr-4 text-foreground">
+        <StatusBadge status={member.status} />
+      </td>
+      <td className="py-3 pr-4 text-foreground">
         {member.roleAssignments
           .map((assignment) => assignment.role.name)
           .join(', ') || 'None'}
       </td>
-      <td className="py-3 pr-4 text-slate-300">
+      <td className="py-3 pr-4 text-foreground">
         {member.branches
           .map((assignment) => assignment.branch.name)
           .join(', ') || 'None'}
       </td>
       <td className="py-3">
-        {member.status === 'ACTIVE' || member.status === 'SUSPENDED' ? (
-          <Button
+        {can('members.update') && (active || member.status === 'SUSPENDED') && (
+          <ConfirmButton
+            label={active ? 'Suspend' : 'Reactivate'}
+            message={
+              (active ? 'Suspend ' : 'Reactivate ') + member.user.name + '?'
+            }
             disabled={isChangingStatus || member.id === currentMembershipId}
-            onClick={() =>
+            onConfirm={() =>
               onChangeStatus(member.id, active ? 'SUSPENDED' : 'ACTIVE')
             }
-            variant="outline"
-          >
-            {active ? 'Suspend' : 'Reactivate'}
-          </Button>
-        ) : null}
-        <details className="mt-2">
-          <summary className="cursor-pointer text-xs text-accent">
-            Edit access
-          </summary>
-          <div className="mt-2 space-y-3 rounded-lg border border-border bg-surface-raised p-3">
-            <label className="block space-y-1 text-xs text-slate-200">
-              Roles
-              <select
-                className="min-h-20 w-full rounded border border-border bg-surface px-2 py-1"
-                aria-label={`Roles for ${member.user.name}`}
-                multiple
-                onChange={(event) =>
-                  setRoleIds(
-                    Array.from(
-                      event.currentTarget.selectedOptions,
-                      (option) => option.value,
-                    ),
-                  )
-                }
-                value={roleIds}
-              >
-                {roles.map((role) => (
-                  <option key={role.id} value={role.id}>
-                    {role.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <Button
-              disabled={isAssigningRoles || roleIds.length === 0}
-              onClick={() => onAssignRoles(member.id, roleIds)}
-              variant="outline"
-            >
-              Save roles
-            </Button>
-            <label className="block space-y-1 text-xs text-slate-200">
-              Branch access
-              <select
-                className="min-h-20 w-full rounded border border-border bg-surface px-2 py-1"
-                aria-label={`Branches for ${member.user.name}`}
-                multiple
-                onChange={(event) =>
-                  setBranchIds(
-                    Array.from(
-                      event.currentTarget.selectedOptions,
-                      (option) => option.value,
-                    ),
-                  )
-                }
-                value={branchIds}
-              >
-                {branches.map((branch) => (
-                  <option key={branch.id} value={branch.id}>
-                    {branch.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <Button
-              disabled={isAssigningBranches || branchIds.length === 0}
-              onClick={() => onAssignBranches(member.id, branchIds)}
-              variant="outline"
-            >
-              Save branches
-            </Button>
-          </div>
-        </details>
+          />
+        )}
+        {(editRoles || editBranches) && (
+          <details className="mt-2">
+            <summary className="cursor-pointer text-xs text-accent">
+              Edit access
+            </summary>
+            <div className="mt-2 space-y-3 rounded-lg border border-border bg-surface-raised p-3">
+              {editRoles && (
+                <>
+                  <label className="block space-y-1 text-xs text-foreground">
+                    Roles
+                    <select
+                      className="min-h-20 w-full rounded border border-border bg-surface px-2 py-1"
+                      aria-label={`Roles for ${member.user.name}`}
+                      multiple
+                      onChange={(event) =>
+                        setRoleIds(
+                          Array.from(
+                            event.currentTarget.selectedOptions,
+                            (option) => option.value,
+                          ),
+                        )
+                      }
+                      value={roleIds}
+                    >
+                      {roles.map((role) => (
+                        <option key={role.id} value={role.id}>
+                          {role.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <Button
+                    disabled={isAssigningRoles || roleIds.length === 0}
+                    onClick={() => onAssignRoles(member.id, roleIds)}
+                    variant="outline"
+                  >
+                    Save roles
+                  </Button>
+                </>
+              )}
+              {editBranches && (
+                <>
+                  <label className="block space-y-1 text-xs text-foreground">
+                    Branch access
+                    <select
+                      className="min-h-20 w-full rounded border border-border bg-surface px-2 py-1"
+                      aria-label={`Branches for ${member.user.name}`}
+                      multiple
+                      onChange={(event) =>
+                        setBranchIds(
+                          Array.from(
+                            event.currentTarget.selectedOptions,
+                            (option) => option.value,
+                          ),
+                        )
+                      }
+                      value={branchIds}
+                    >
+                      {branches.map((branch) => (
+                        <option key={branch.id} value={branch.id}>
+                          {branch.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <Button
+                    disabled={isAssigningBranches || branchIds.length === 0}
+                    onClick={() => onAssignBranches(member.id, branchIds)}
+                    variant="outline"
+                  >
+                    Save branches
+                  </Button>
+                </>
+              )}
+            </div>
+          </details>
+        )}
       </td>
     </tr>
   );
@@ -715,6 +730,7 @@ function RolesSection({
 }>) {
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
+  const can = useAccess();
   const [permissionCodes, setPermissionCodes] = useState<string[]>([]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -738,44 +754,46 @@ function RolesSection({
           />
         ))}
       </div>
-      <form
-        className="mt-6 space-y-3 border-t border-border pt-5"
-        onSubmit={submit}
-      >
-        <h3 className="font-medium text-white">Create a custom role</h3>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <input
-            aria-label="Role code"
-            className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white"
-            maxLength={64}
-            onChange={(event) =>
-              setCode(
-                event.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, ''),
-              )
-            }
-            placeholder="ROLE_CODE"
-            required
-            value={code}
+      {can('roles.manage') && (
+        <form
+          className="mt-6 space-y-3 border-t border-border pt-5"
+          onSubmit={submit}
+        >
+          <h3 className="font-medium text-foreground">Create a custom role</h3>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <input
+              aria-label="Role code"
+              className="field"
+              maxLength={64}
+              onChange={(event) =>
+                setCode(
+                  event.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, ''),
+                )
+              }
+              placeholder="ROLE_CODE"
+              required
+              value={code}
+            />
+            <input
+              aria-label="Role name"
+              className="field"
+              maxLength={128}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Role name"
+              required
+              value={name}
+            />
+          </div>
+          <PermissionChoices
+            permissions={permissions}
+            selected={permissionCodes}
+            onChange={setPermissionCodes}
           />
-          <input
-            aria-label="Role name"
-            className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-white"
-            maxLength={128}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="Role name"
-            required
-            value={name}
-          />
-        </div>
-        <PermissionChoices
-          permissions={permissions}
-          selected={permissionCodes}
-          onChange={setPermissionCodes}
-        />
-        <Button disabled={isCreating || !code || !name}>
-          {isCreating ? 'Creating…' : 'Create role'}
-        </Button>
-      </form>
+          <Button disabled={isCreating || !code || !name}>
+            {isCreating ? 'Creating…' : 'Create role'}
+          </Button>
+        </form>
+      )}
     </Panel>
   );
 }
@@ -791,6 +809,7 @@ function RolePermissionsEditor({
   isUpdating: boolean;
   onUpdate: (permissionCodes: string[]) => void;
 }>) {
+  const can = useAccess();
   const [isEditing, setIsEditing] = useState(false);
   const [selected, setSelected] = useState(
     role.permissions.map((permission) => permission.permissionCode),
@@ -798,14 +817,14 @@ function RolePermissionsEditor({
 
   return (
     <details className="rounded-lg border border-border bg-surface-raised p-3">
-      <summary className="cursor-pointer text-sm font-medium text-slate-100">
+      <summary className="cursor-pointer text-sm font-medium text-foreground">
         {role.name} {role.isSystem ? '(built-in)' : ''}
       </summary>
       <p className="mt-2 break-words text-xs leading-5 text-muted">
         {role.permissions.map((item) => item.permissionCode).join(', ') ||
           'No permissions'}
       </p>
-      {!role.isSystem && (
+      {can('roles.manage') && !role.isSystem && (
         <div className="mt-3">
           <Button
             onClick={() => setIsEditing((current) => !current)}
@@ -851,7 +870,7 @@ function PermissionChoices({
       </legend>
       {permissions.map((permission) => (
         <label
-          className="flex items-start gap-2 text-xs text-slate-200"
+          className="flex items-start gap-2 text-xs text-foreground"
           key={permission.code}
         >
           <input
@@ -869,7 +888,7 @@ function PermissionChoices({
             <span className="font-medium">{permission.code}</span>
             <span className="ml-1 text-muted">{permission.description}</span>
             {permission.sensitive && (
-              <span className="ml-1 text-amber-300">Sensitive</span>
+              <span className="ml-1 text-amber-800">Sensitive</span>
             )}
           </span>
         </label>

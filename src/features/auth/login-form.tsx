@@ -116,18 +116,18 @@ export function LoginForm() {
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col px-6 py-10 sm:px-10 sm:py-16">
-      <header className="mb-12">
+      <header className="mb-7 text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">
           Human resources platform
         </p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-white">
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-foreground">
           HUMORA HRMS
         </h1>
       </header>
 
-      <section className="mx-auto w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-2xl shadow-black/10 sm:p-8">
+      <section className="mx-auto w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-lg shadow-primary/10 sm:p-8">
         <p className="text-sm font-medium text-accent">Secure sign in</p>
-        <h2 className="mt-2 text-2xl font-semibold tracking-tight text-white">
+        <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground">
           {otpRequested ? 'Check your email' : 'Welcome back'}
         </h2>
         <p className="mt-2 text-sm leading-6 text-muted">
@@ -141,7 +141,7 @@ export function LoginForm() {
         >
           <button
             aria-pressed={authScope === 'TENANT'}
-            className="rounded-lg border border-border px-3 py-2 text-sm text-slate-200 aria-pressed:border-accent aria-pressed:text-accent"
+            className="rounded-lg border border-border px-3 py-2 text-sm text-foreground aria-pressed:bg-lavender aria-pressed:border-accent aria-pressed:text-accent"
             disabled={isSubmitting || otpRequested}
             onClick={() => changeAuthScope('TENANT')}
             type="button"
@@ -150,7 +150,7 @@ export function LoginForm() {
           </button>
           <button
             aria-pressed={authScope === 'PLATFORM'}
-            className="rounded-lg border border-border px-3 py-2 text-sm text-slate-200 aria-pressed:border-accent aria-pressed:text-accent"
+            className="rounded-lg border border-border px-3 py-2 text-sm text-foreground aria-pressed:bg-lavender aria-pressed:border-accent aria-pressed:text-accent"
             disabled={isSubmitting || otpRequested}
             onClick={() => changeAuthScope('PLATFORM')}
             type="button"
@@ -161,11 +161,11 @@ export function LoginForm() {
 
         <form className="mt-6 space-y-4" onSubmit={submit}>
           {authScope === 'TENANT' && (
-            <label className="block space-y-2 text-sm font-medium text-slate-200">
+            <label className="block space-y-2 text-sm font-medium text-foreground">
               Tenant slug
               <input
                 autoComplete="organization"
-                className="w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-white outline-none transition focus:border-accent"
+                className="w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-foreground outline-none transition focus:border-accent"
                 disabled={isSubmitting || otpRequested}
                 onChange={(event) => setTenantSlugOverride(event.target.value)}
                 pattern="[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
@@ -175,11 +175,11 @@ export function LoginForm() {
             </label>
           )}
 
-          <label className="block space-y-2 text-sm font-medium text-slate-200">
+          <label className="block space-y-2 text-sm font-medium text-foreground">
             Work email
             <input
               autoComplete="email"
-              className="w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-white outline-none transition focus:border-accent"
+              className="w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-foreground outline-none transition focus:border-accent"
               disabled={isSubmitting || otpRequested}
               onChange={(event) => setEmail(event.target.value)}
               required
@@ -189,11 +189,11 @@ export function LoginForm() {
           </label>
 
           {otpRequested && (
-            <label className="block space-y-2 text-sm font-medium text-slate-200">
+            <label className="block space-y-2 text-sm font-medium text-foreground">
               One-time code
               <input
                 autoComplete="one-time-code"
-                className="w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 tracking-[0.3em] text-white outline-none transition focus:border-accent"
+                className="w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 tracking-[0.3em] text-foreground outline-none transition focus:border-accent"
                 inputMode="numeric"
                 maxLength={6}
                 onChange={(event) =>
@@ -207,12 +207,12 @@ export function LoginForm() {
           )}
 
           {error && (
-            <p className="text-sm text-rose-200" role="alert">
+            <p className="text-sm text-rose-700" role="alert">
               {error}
             </p>
           )}
           {message && (
-            <p className="text-sm text-slate-300" role="status">
+            <p className="text-sm text-foreground" role="status">
               {message}
             </p>
           )}

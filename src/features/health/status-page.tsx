@@ -31,7 +31,7 @@ function StatusIndicator({
     <div className="flex items-center justify-between gap-4 border-b border-border py-4 last:border-b-0">
       <div className="flex items-center gap-3">
         <span className={`size-2.5 rounded-full ${color}`} aria-hidden="true" />
-        <span className="font-medium text-slate-100">{label}</span>
+        <span className="font-medium text-foreground">{label}</span>
       </div>
       <span className="text-right text-sm text-muted">
         {status === 'loading'
@@ -66,25 +66,25 @@ export function StatusPage() {
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col px-6 py-10 sm:px-10 sm:py-16">
-      <header className="mb-12 flex items-center gap-3">
-        <div className="flex size-11 items-center justify-center rounded-xl border border-cyan-400/20 bg-cyan-400/10 text-accent">
+      <header className="mb-7 text-center flex items-center gap-3">
+        <div className="flex size-11 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-accent">
           <Activity size={21} aria-hidden="true" />
         </div>
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">
             Human resources platform
           </p>
-          <h1 className="mt-1 text-xl font-semibold tracking-tight text-white">
+          <h1 className="mt-1 text-xl font-semibold tracking-tight text-foreground">
             HUMORA HRMS
           </h1>
         </div>
       </header>
 
-      <section className="rounded-2xl border border-border bg-surface p-6 shadow-2xl shadow-black/10 sm:p-8">
+      <section className="rounded-2xl border border-border bg-surface p-6 shadow-lg shadow-primary/10 sm:p-8">
         <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
           <div>
             <p className="text-sm font-medium text-accent">System status</p>
-            <h2 className="mt-2 text-2xl font-semibold tracking-tight text-white">
+            <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground">
               Development environment
             </h2>
             <p className="mt-2 max-w-xl text-sm leading-6 text-muted">
@@ -148,7 +148,7 @@ export function StatusPage() {
           readyUnavailable ||
           readiness?.status === 'unavailable') && (
           <div
-            className="mt-5 flex items-start gap-2 text-sm text-rose-200"
+            className="mt-5 flex items-start gap-2 text-sm text-rose-700"
             role="status"
           >
             <CircleAlert

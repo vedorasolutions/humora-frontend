@@ -47,7 +47,7 @@ export function AuthGate({
   if (session.isError) {
     return (
       <main className="mx-auto flex min-h-screen max-w-5xl flex-col justify-center px-6">
-        <h1 className="text-xl font-semibold text-white">
+        <h1 className="text-xl font-semibold text-foreground">
           Unable to verify your session
         </h1>
         <p className="mt-2 text-sm text-muted">
