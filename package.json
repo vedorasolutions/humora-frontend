@@ -12,12 +12,10 @@
     "dev": "next dev --port 3000",
     "build": "next build",
     "start": "next start --port 3000",
-    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \".storybook/**/*.ts\" \"*.{ts,mjs,json}\" README.md",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \".storybook/**/*.ts\" \"*.{ts,mjs,json}\" README.md",
+    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"*.{ts,mjs,json}\" README.md",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"*.{ts,mjs,json}\" README.md",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
-    "storybook": "storybook dev --port 6006",
-    "storybook:build": "storybook build"
+    "typecheck": "tsc --noEmit"
   },
   "packageManager": "pnpm@10.34.10",
   "dependencies": {
@@ -37,15 +35,12 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@storybook/addon-docs": "11.0.5",
-    "@storybook/nextjs-vite": "11.0.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "16.5.1",
     "prettier": "^3.10.2",
-    "storybook": "11.0.5",
     "typescript": "6.0.3"
   },
   "pnpm": {

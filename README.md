@@ -40,8 +40,4 @@ pnpm lint
 pnpm typecheck
 pnpm build
 pnpm format:check
-pnpm storybook
-pnpm storybook:build
 ```
-
-Storybook runs at <http://localhost:6006>.
