@@ -5,7 +5,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'HUMORA HRMS',
-  description: 'HUMORA HRMS development status',
+  description: 'Tenant-scoped human resources management',
 };
 
 export default function RootLayout({

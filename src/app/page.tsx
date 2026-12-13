@@ -1,5 +1,5 @@
-import { StatusPage } from '@/features/health/status-page';
+import { redirect } from 'next/navigation';
 
 export default function Home() {
-  return <StatusPage />;
+  redirect('/login');
 }

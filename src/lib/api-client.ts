@@ -12,11 +12,21 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiRequest<T>(path: string): Promise<T> {
+export async function apiRequest<T>(
+  path: string,
+  init: RequestInit = {},
+): Promise<T> {
   let response: Response;
   try {
+    const headers = new Headers(init.headers);
+    headers.set('Accept', 'application/json');
+    if (init.body && !headers.has('Content-Type')) {
+      headers.set('Content-Type', 'application/json');
+    }
     response = await fetch(`${API_BASE_URL}${path}`, {
-      headers: { Accept: 'application/json' },
+      ...init,
+      headers,
+      credentials: 'include',
       cache: 'no-store',
     });
   } catch {

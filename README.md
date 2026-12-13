@@ -1,7 +1,8 @@
 # HUMORA HRMS Frontend
 
-Standalone Next.js App Router application. The temporary home page shows live
-API, PostgreSQL, and Redis status from the backend readiness endpoints.
+Standalone Next.js App Router application. The prototype provides email OTP
+sign-in, cookie-protected tenant routes, and tenant-scoped member, branch, and
+role administration. System connectivity remains at `/status`.
 
 ## Requirements
 
@@ -20,8 +21,18 @@ pnpm install
 pnpm dev
 ```
 
-The application is available at <http://localhost:3000>. Configure
-`NEXT_PUBLIC_API_URL` in `.env.local` (see `.env.example`).
+The application is available at <http://localhost:3000>. Sign in at
+<http://localhost:3000/login> using the tenant slug and work email. Invitation
+links prefill the tenant and carry the one-time token in the URL fragment.
+Configure `NEXT_PUBLIC_API_URL` in `.env.local` (see `.env.example`).
+The backend must allow this frontend origin and be available at that API URL.
+Tenant provisioning is an operator task performed from `backend/`; no
+platform-level administration is included.
+
+After sign-in, `/app` is protected by the backend session cookie. `/admin`
+provides tenant member invitations, branch assignment, role configuration, and
+membership activation/suspension. The backend remains authoritative for
+permissions and branch scope; the UI never treats client state as authorization.
 
 ```powershell
 pnpm format
