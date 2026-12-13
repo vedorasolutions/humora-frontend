@@ -87,6 +87,7 @@ export function Loading({
 export function Editor({
   title,
   readOnly = false,
+  hideSave = false,
   onClose,
   onSave,
   children,
@@ -95,6 +96,7 @@ export function Editor({
 }: {
   title: string;
   readOnly?: boolean;
+  hideSave?: boolean;
   onClose: () => void;
   onSave: (form: FormData) => void;
   children: ReactNode;
@@ -121,7 +123,8 @@ export function Editor({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (!pending && !readOnly) onSave(new FormData(e.currentTarget));
+          if (!pending && !readOnly && !hideSave)
+            onSave(new FormData(e.currentTarget));
         }}
       >
         <fieldset
@@ -142,9 +145,9 @@ export function Editor({
             variant="outline"
             onClick={onClose}
           >
-            {readOnly ? 'Close' : 'Cancel'}
+            {readOnly || hideSave ? 'Close' : 'Cancel'}
           </Button>
-          {!readOnly && (
+          {!readOnly && !hideSave && (
             <Button disabled={pending} type="submit">
               {pending ? 'Saving…' : 'Save'}
             </Button>

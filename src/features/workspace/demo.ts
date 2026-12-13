@@ -29,19 +29,6 @@ export const departments = [
   },
 ];
 export const total = departments.reduce((sum, d) => sum + d.value, 0);
-export const onLeave = departments.reduce((sum, d) => sum + d.away, 0);
-export const pending = 8;
 export const growth = [205, 211, 208, 219, 216, 226, 240];
 export const attendance = [72, 79, 78, 86, 94, 81, 90];
 export const previous = [69, 72, 84, 76, 81, 89, 78];
-export const leaveTypes = [
-  ['Annual', 6],
-  ['Sick', 3],
-  ['Personal', 2],
-  ['Other', 1],
-] as const;
-export const requests = [
-  ['Mia Patel', 'Annual', '3 days'],
-  ['Leo Chen', 'Sick', '1 day'],
-  ['Noah Roy', 'Personal', '2 days'],
-];

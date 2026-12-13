@@ -1,4 +1,5 @@
 'use client';
+import { MyBalances, useLeave } from '@/features/people/leave';
 import { useContext, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -19,12 +20,8 @@ import {
 import {
   departments,
   total as demoTotal,
-  pending,
-  onLeave,
   attendance,
   previous,
-  leaveTypes,
-  requests,
   growth,
 } from '@/features/workspace/demo';
 
@@ -36,7 +33,7 @@ function Summary({
 }: {
   icon: LucideIcon;
   label: string;
-  value: number;
+  value: number | string;
   children: React.ReactNode;
 }) {
   return (
@@ -258,12 +255,26 @@ function Shifts() {
 }
 
 function LeaveOverview({ approvals }: { approvals: boolean }) {
+  const { data } = useLeave('admin', false);
+  const requests =
+    data?.applications
+      .filter((a) => a.status === 'Pending' || a.cancelling)
+      .slice(0, 5) ?? [];
+  const counts = new Map<string, number>();
+  for (const a of data?.applications ?? [])
+    if (
+      a.status === 'Approved' &&
+      a.start <= data!.today &&
+      a.end >= data!.today
+    )
+      counts.set(a.type, (counts.get(a.type) ?? 0) + 1);
+  const leaveTypes = Array.from(counts).sort((a, b) => b[1] - a[1]);
   const [showRequests, setShowRequests] = useState(false);
   const show = approvals && showRequests;
   return (
     <section className="panel">
       <div className="flex flex-wrap items-center justify-between gap-1">
-        <h2>{show ? 'Pending leave requests' : 'Leave overview'}</h2>
+        <h2>{show ? 'Pending leave requests' : 'Approved leave today'}</h2>
         {approvals && (
           <button
             className="rounded bg-surface-raised px-2 py-1 text-[11px] text-accent"
@@ -275,8 +286,9 @@ function LeaveOverview({ approvals }: { approvals: boolean }) {
       </div>
       {show ? (
         <ul className="mt-3 divide-y divide-border text-xs">
-          {requests.map(([name, type, duration]) => (
-            <li key={name} className="flex flex-wrap items-center gap-2 py-2">
+          {!requests.length && <li>No pending requests</li>}
+          {requests.map(({ id, employee: name, type, days: duration }) => (
+            <li key={id} className="flex flex-wrap items-center gap-2 py-2">
               <span className="grid size-6 place-items-center rounded-full bg-cyan-900">
                 {name.charAt(0)}
               </span>
@@ -290,6 +302,11 @@ function LeaveOverview({ approvals }: { approvals: boolean }) {
         </ul>
       ) : (
         <div className="mt-4 space-y-3">
+          {!leaveTypes.length && (
+            <p className="text-sm text-muted">
+              {data ? 'No approved leave today' : 'Leave data unavailable'}
+            </p>
+          )}
           {leaveTypes.map(([label, n]) => (
             <div
               key={label}
@@ -396,7 +413,24 @@ export default function Dashboard() {
   const items = navigation(workspace.permissions);
   const can = useAccess();
   const overview = items.some((i) => i.href === '/app/reports');
-  const approvals = items.some((i) => i.href === '/app/approvals');
+  const approvals = can('leave.approve');
+  const hr = approvals || can('leave.manage');
+  const leave = useLeave('admin', false, overview && hr).data;
+  const pending = leave?.applications.filter(
+    (a) => a.cancelling || a.status === 'Pending',
+  ).length;
+  const onLeave = leave
+    ? new Set(
+        leave.applications
+          .filter(
+            (a) =>
+              a.status === 'Approved' &&
+              a.start <= leave.today &&
+              a.end >= leave.today,
+          )
+          .map((a) => a.employee),
+      ).size
+    : undefined;
   const headcount = useQuery({
     queryKey: ['organization', data?.session.id, '/employees'],
     queryFn: () => apiRequest<{ status: string }[]>('/employees'),
@@ -406,7 +440,7 @@ export default function Dashboard() {
   const active =
     headcount.data?.filter((e) =>
       ['Active', 'Notice Period'].includes(e.status),
-    ).length ?? demoTotal - onLeave;
+    ).length ?? demoTotal;
   return (
     <main className="space-y-4">
       <h1 className="sr-only">Dashboard</h1>
@@ -417,8 +451,8 @@ export default function Dashboard() {
               Demo data
             </span>{' '}
             {headcount.data
-              ? 'Charts, schedules and requests · Employee counts are live'
-              : 'Workforce metrics, schedules and requests'}
+              ? 'Charts and schedules · Employee counts are live'
+              : 'Workforce metrics and schedules'}
           </div>
           <div
             className={
@@ -461,14 +495,18 @@ export default function Dashboard() {
             {approvals && (
               <Summary
                 label="Pending approvals"
-                value={pending}
+                value={pending ?? '-'}
                 icon={ListChecks}
               >
                 Leave requests
               </Summary>
             )}
-            <Summary label="On leave" value={onLeave} icon={CalendarDays}>
-              {leaveTypes[0][1]} on annual leave
+            <Summary
+              label="On leave"
+              value={onLeave ?? '-'}
+              icon={CalendarDays}
+            >
+              Approved today
             </Summary>
           </div>
           <div className="grid gap-4 min-[960px]:grid-cols-2">
@@ -476,12 +514,13 @@ export default function Dashboard() {
             <Shifts />
           </div>
           <div className="grid gap-4 min-[960px]:grid-cols-3">
-            <LeaveOverview approvals={approvals} />
+            {hr && <LeaveOverview approvals={approvals} />}
             <Distribution />
             {data && <Activity id={data.session.id} />}
           </div>
         </>
       )}
+      {!overview && <MyBalances />}
       {can('members.read') && data ? (
         !overview && <Activity id={data.session.id} />
       ) : (
