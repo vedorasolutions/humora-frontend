@@ -230,7 +230,7 @@ export function TenantAdminPage() {
       </PageHeader>
       <div className="space-y-6">
         {dataError && (
-          <p className="text-sm text-rose-700" role="alert">
+          <p className="text-sm text-rose-300" role="alert">
             {getErrorMessage(dataError)}
           </p>
         )}
@@ -888,7 +888,7 @@ function PermissionChoices({
             <span className="font-medium">{permission.code}</span>
             <span className="ml-1 text-muted">{permission.description}</span>
             {permission.sensitive && (
-              <span className="ml-1 text-amber-800">Sensitive</span>
+              <span className="ml-1 text-amber-300">Sensitive</span>
             )}
           </span>
         </label>

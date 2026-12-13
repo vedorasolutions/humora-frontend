@@ -1,18 +1,47 @@
 export const departments = [
-  { label: 'Engineering', value: 96, color: '#8064c4' },
-  { label: 'Operations', value: 64, color: '#42afa4' },
-  { label: 'Sales', value: 48, color: '#f3ae62' },
-  { label: 'Design', value: 32, color: '#7695e5' },
+  {
+    label: 'Engineering',
+    value: 96,
+    away: 4,
+    shift: 'Day shift',
+    leads: ['AK', 'JL', 'RM'],
+  },
+  {
+    label: 'Operations',
+    value: 64,
+    away: 3,
+    shift: 'Morning shift',
+    leads: ['NS', 'TW', 'MR'],
+  },
+  {
+    label: 'Sales',
+    value: 48,
+    away: 2,
+    shift: 'Evening shift',
+    leads: ['SC', 'AC'],
+  },
+  {
+    label: 'Design',
+    value: 32,
+    away: 3,
+    shift: 'Day shift',
+    leads: ['JD', 'AR'],
+  },
 ];
 export const total = departments.reduce((sum, d) => sum + d.value, 0);
-export const onLeave = 12;
+export const onLeave = departments.reduce((sum, d) => sum + d.away, 0);
 export const pending = 8;
-export const leaveWeek = [
-  ['Mon', 8, 3],
-  ['Tue', 6, 2],
-  ['Wed', 10, 4],
-  ['Thu', 9, 3],
-  ['Fri', 12, 4],
-  ['Sat', 3, 1],
-  ['Sun', 2, 0],
+export const growth = [205, 211, 208, 219, 216, 226, 240];
+export const attendance = [72, 79, 78, 86, 94, 81, 90];
+export const previous = [69, 72, 84, 76, 81, 89, 78];
+export const leaveTypes = [
+  ['Annual', 6],
+  ['Sick', 3],
+  ['Personal', 2],
+  ['Other', 1],
 ] as const;
+export const requests = [
+  ['Mia Patel', 'Annual', '3 days'],
+  ['Leo Chen', 'Sick', '1 day'],
+  ['Noah Roy', 'Personal', '2 days'],
+];

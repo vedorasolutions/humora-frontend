@@ -1,19 +1,16 @@
 'use client';
-import { useContext } from 'react';
-import Link from 'next/link';
+import { useContext, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Users,
   UserCheck,
   CalendarDays,
   ListChecks,
-  ArrowUpRight,
   Clock3,
   type LucideIcon,
 } from 'lucide-react';
 import { getSession } from '@/lib/auth-api';
 import { apiRequest } from '@/lib/api-client';
-import { PageHeader } from '@/components/ui/workspace';
 import {
   navigation,
   WorkspaceContext,
@@ -24,129 +21,331 @@ import {
   total,
   pending,
   onLeave,
-  leaveWeek,
+  attendance,
+  previous,
+  leaveTypes,
+  requests,
+  growth,
 } from '@/features/workspace/demo';
 
 function Summary({
   icon: Icon,
   label,
   value,
-  tone,
+  children,
 }: {
   icon: LucideIcon;
   label: string;
   value: number;
-  tone: string;
+  children: React.ReactNode;
 }) {
   return (
-    <article className="panel flex items-center justify-between gap-2">
-      <div>
-        <p className="text-sm text-muted">{label}</p>
-        <strong className="mt-1 block text-3xl font-semibold tracking-tight">
-          {value}
-        </strong>
+    <article className="panel relative">
+      <div className="flex items-center justify-between gap-1 text-[13px] font-medium">
+        {label}
+        <span className="metric-icon shrink-0">
+          <Icon size={16} />
+        </span>
       </div>
-      <span className={'rounded-xl p-3 ' + tone}>
-        <Icon size={21} />
-      </span>
+      <strong className="my-1 block text-2xl tracking-tight">
+        {value.toLocaleString()}
+      </strong>
+      <div className="text-xs text-muted">{children}</div>
     </article>
   );
 }
 
-function Charts() {
-  return (
-    <div className="grid gap-4 xl:grid-cols-2">
-      <section className="panel">
-        <h2>Employee distribution</h2>
-        <p className="text-xs text-muted">By department</p>
-        <div className="mt-5 flex flex-wrap items-center justify-evenly gap-5">
-          <div className="relative size-42">
-            <svg aria-hidden viewBox="0 0 100 100" className="-rotate-90">
-              {departments.map(({ value, color, label }, i) => (
-                <circle
-                  key={label}
-                  cx="50"
-                  cy="50"
-                  r="42"
-                  fill="none"
-                  stroke={color}
-                  strokeWidth="12"
-                  pathLength={total}
-                  strokeDasharray={[value - 1, total - value + 1].join(' ')}
-                  strokeDashoffset={
-                    -departments
-                      .slice(0, i)
-                      .reduce((sum, d) => sum + d.value, 0)
-                  }
-                />
-              ))}
-            </svg>
-            <div className="absolute inset-0 grid content-center text-center">
-              <strong className="text-2xl">{total}</strong>
-              <span className="text-xs text-muted">Employees</span>
-            </div>
-          </div>
-          <ul className="min-w-40 space-y-4">
-            {departments.map((d) => (
-              <li key={d.label} className="flex items-center gap-2 text-sm">
-                <span
-                  className="size-2.5 rounded-full"
-                  style={{ background: d.color }}
-                />
-                {d.label}
-                <b className="ml-auto">{d.value}</b>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-      <section className="panel">
-        <h2>Leave overview</h2>
-        <div className="mt-1 flex items-center gap-2 text-xs text-muted">
-          This week <span className="ml-auto size-2 rounded-full bg-primary" />
-          Annual <span className="size-2 rounded-full bg-teal-500" />
-          Sick
-        </div>
-        <div className="mt-6 flex gap-2 text-xs text-muted">
-          <div className="flex h-36 flex-col justify-between">
-            {[16, 12, 8, 4, 0].map((n) => (
-              <span key={n}>{n}</span>
-            ))}
-          </div>
-          <div className="relative flex flex-1 justify-around pt-2">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <div
-                key={i}
-                className="absolute inset-x-0 border-t border-dashed border-border"
-                style={{ top: 8 + i * 32 }}
-              />
-            ))}
-            {leaveWeek.map(([day, annual, sick]) => (
-              <div
-                key={day}
-                className="relative flex flex-col items-center justify-end gap-2"
-                title={day + ' · Annual ' + annual + ' · Sick ' + sick}
-              >
-                <div className="w-5 overflow-hidden rounded-t-md sm:w-8">
-                  <div className="bg-teal-500" style={{ height: sick * 8 }} />
-                  <div className="bg-primary" style={{ height: annual * 8 }} />
-                </div>
-                <span>
-                  {day}
-                  <span className="sr-only">
-                    {' '}
-                    Annual {annual}, sick {sick}
-                  </span>
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-    </div>
+function curve(values: number[], scale: (v: number) => number, step: number) {
+  return values.reduce(
+    (path, v, i) =>
+      i === 0
+        ? 'M0 ' + scale(v)
+        : path +
+          ' C' +
+          (i - 0.5) * step +
+          ' ' +
+          scale(values[i - 1]) +
+          ',' +
+          (i - 0.5) * step +
+          ' ' +
+          scale(v) +
+          ',' +
+          i * step +
+          ' ' +
+          scale(v),
+    '',
   );
 }
 
+const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+function Trends() {
+  const [selected, setSelected] = useState(4);
+  const y = (v: number) => (100 - v) * 4;
+  const x = selected * 60;
+  return (
+    <section className="panel">
+      <div className="flex flex-wrap items-center justify-between gap-1">
+        <h2>Workforce attendance trends</h2>
+        <span className="rounded bg-surface-raised px-2 py-1 text-[11px] text-muted">
+          Weekly overview
+        </span>
+      </div>
+      <div className="mt-5 flex gap-2 text-[10px] text-muted">
+        <div className="flex h-40 flex-col justify-between">
+          {[100, 90, 80, 70, 60].map((n) => (
+            <span key={n}>{n}%</span>
+          ))}
+        </div>
+        <div className="relative mr-2 min-w-0 flex-1 py-2">
+          <svg
+            viewBox="0 0 360 160"
+            preserveAspectRatio="none"
+            className="h-36 w-full overflow-visible"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
+                <stop stopColor="#00dfea" stopOpacity=".35" />
+                <stop offset="1" stopColor="#00dfea" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            {[0, 40, 80, 120, 160].map((n) => (
+              <path
+                key={n}
+                d={'M0 ' + n + ' H360'}
+                stroke="#30415a"
+                strokeDasharray="3 3"
+              />
+            ))}
+            <path
+              d={curve(attendance, y, 60) + ' L360 160 H0 Z'}
+              fill="url(#area)"
+            />
+            {[attendance, previous].map((series, i) => (
+              <path
+                key={i}
+                d={curve(series, y, 60)}
+                stroke={i ? '#43b9f6' : '#13e1ed'}
+                strokeWidth="2"
+                vectorEffect="non-scaling-stroke"
+                fill="none"
+              />
+            ))}
+            <path
+              d={'M' + x + ' 0 V160'}
+              stroke="#94b4ca"
+              strokeDasharray="3 3"
+            />
+            {[attendance, previous].map((series, i) => (
+              <circle
+                key={i}
+                cx={x}
+                cy={y(series[selected])}
+                r="3.5"
+                stroke="white"
+                fill={i ? '#43b9f6' : '#13e1ed'}
+              />
+            ))}
+          </svg>
+          <div className="absolute inset-x-0 top-2 flex h-36">
+            {days.map((day, i) => (
+              <button
+                type="button"
+                key={day}
+                aria-label={
+                  day +
+                  ' attendance ' +
+                  attendance[i] +
+                  '%, previous ' +
+                  previous[i] +
+                  '%'
+                }
+                onFocus={() => setSelected(i)}
+                onPointerEnter={() => setSelected(i)}
+                onClick={() => setSelected(i)}
+                className="absolute h-full w-[15%] -translate-x-1/2"
+                style={{ left: (i / 6) * 100 + '%' }}
+              >
+                <span className="absolute inset-x-0 top-full mt-2">{day}</span>
+              </button>
+            ))}
+          </div>
+          <span
+            className="pointer-events-none absolute -translate-x-1/2 rounded bg-surface-raised px-2 py-1 text-foreground shadow-md"
+            style={{
+              left: Math.max(10, Math.min(90, (selected / 6) * 100)) + '%',
+              top: y(attendance[selected]) * 0.9 - 24,
+            }}
+          >
+            {attendance[selected]}%
+          </span>
+        </div>
+      </div>
+      <div className="mt-8 flex gap-4 text-[11px] text-muted">
+        <span>
+          <i className="chart-key bg-accent" /> This week (
+          {attendance[selected]}%)
+        </span>
+        <span>
+          <i className="chart-key bg-sky-400" /> Last week ({previous[selected]}
+          %)
+        </span>
+      </div>
+    </section>
+  );
+}
+function Shifts() {
+  return (
+    <section className="panel">
+      <h2>Shift schedule overview</h2>
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full min-w-80 text-left text-xs">
+          <thead className="text-[11px] text-muted">
+            <tr>
+              {['Department', 'Shift', 'Team', 'Staffed'].map((h) => (
+                <th key={h} className="py-2 font-medium">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {departments.map((d) => (
+              <tr key={d.label}>
+                <td className="py-3 font-medium">
+                  {d.label}
+                  <span className="block text-[10px] text-muted">
+                    {d.value - d.away} / {d.value} staff
+                  </span>
+                </td>
+                <td>
+                  <span className="rounded bg-accent/10 px-1.5 py-1 text-[10px] text-accent">
+                    {d.shift}
+                  </span>
+                </td>
+                <td>
+                  <div className="flex -space-x-1">
+                    {d.leads.map((person, i) => (
+                      <span
+                        key={person}
+                        className={
+                          'grid size-6 place-items-center rounded-full border border-sidebar text-[9px] ' +
+                          ['bg-sky-800', 'bg-teal-800', 'bg-amber-900'][i]
+                        }
+                      >
+                        {person}
+                      </span>
+                    ))}
+                  </div>
+                </td>
+                <td>
+                  <div className="mr-2 h-1.5 rounded bg-slate-700">
+                    <div
+                      className="h-full rounded bg-linear-to-r from-sky-500 to-cyan-300"
+                      style={{
+                        width: ((d.value - d.away) / d.value) * 100 + '%',
+                      }}
+                    />
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function LeaveOverview({ approvals }: { approvals: boolean }) {
+  const [showRequests, setShowRequests] = useState(false);
+  const show = approvals && showRequests;
+  return (
+    <section className="panel">
+      <div className="flex flex-wrap items-center justify-between gap-1">
+        <h2>{show ? 'Pending leave requests' : 'Leave overview'}</h2>
+        {approvals && (
+          <button
+            className="rounded bg-surface-raised px-2 py-1 text-[11px] text-accent"
+            onClick={() => setShowRequests(!show)}
+          >
+            {show ? 'Overview' : 'Requests'}
+          </button>
+        )}
+      </div>
+      {show ? (
+        <ul className="mt-3 divide-y divide-border text-xs">
+          {requests.map(([name, type, duration]) => (
+            <li key={name} className="flex flex-wrap items-center gap-2 py-2">
+              <span className="grid size-6 place-items-center rounded-full bg-cyan-900">
+                {name.charAt(0)}
+              </span>
+              {name}
+              <span className="ml-auto text-muted">{type}</span>
+              <span className="rounded bg-sky-400/10 px-1.5 py-1 text-sky-300">
+                {duration}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="mt-4 space-y-3">
+          {leaveTypes.map(([label, n]) => (
+            <div
+              key={label}
+              className="flex items-center gap-2 text-xs text-muted"
+            >
+              <span className="w-15">{label}</span>
+              <div className="h-2.5 flex-1 rounded-sm bg-surface-raised">
+                <div
+                  className="h-full rounded-sm bg-linear-to-r from-cyan-300 to-sky-400"
+                  style={{ width: (100 * n) / leaveTypes[0][1] + '%' }}
+                />
+              </div>
+              {n}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Distribution() {
+  return (
+    <section className="panel">
+      <h2>Employee distribution</h2>
+      <div className="mt-4 space-y-3">
+        {departments.map((d) => (
+          <div
+            key={d.label}
+            className="flex items-center gap-2 text-xs text-muted"
+          >
+            <span className="w-19">{d.label}</span>
+            <div className="flex h-3 flex-1">
+              <span
+                className="rounded-l-sm bg-cyan-400"
+                style={{
+                  width:
+                    ((d.value - d.away) / departments[0].value) * 100 + '%',
+                }}
+              />
+              <span
+                className="rounded-r-sm bg-sky-500"
+                style={{ width: (d.away / departments[0].value) * 100 + '%' }}
+              />
+            </div>
+            {d.value}
+          </div>
+        ))}
+      </div>
+      <p className="mt-4 text-[11px] text-muted">
+        <i className="chart-key bg-cyan-400" /> Active　
+        <i className="chart-key bg-sky-500" /> On leave
+      </p>
+    </section>
+  );
+}
 function Activity({ id }: { id: string }) {
   const activity = useQuery({
     queryKey: ['tenant-admin', 'members', id],
@@ -157,8 +356,13 @@ function Activity({ id }: { id: string }) {
   });
   return (
     <section className="panel">
-      <h2>Recent activity</h2>
-      <div className="mt-3 divide-y divide-border text-sm">
+      <h2>
+        Recent activity{' '}
+        <span className="ml-1 text-[10px] font-medium text-emerald-300">
+          Live
+        </span>
+      </h2>
+      <div className="mt-2 divide-y divide-border text-xs">
         {activity.isPending ? (
           <p role="status">Loading activity…</p>
         ) : activity.isError ? (
@@ -167,8 +371,8 @@ function Activity({ id }: { id: string }) {
           <p>No recent account activity.</p>
         ) : (
           activity.data.slice(0, 4).map((m) => (
-            <div key={m.id} className="flex items-center gap-3 py-3">
-              <Clock3 size={16} className="shrink-0 text-primary" />
+            <div key={m.id} className="flex items-center gap-2 py-2">
+              <Clock3 size={16} className="shrink-0 text-accent" />
               <span>
                 Account created for <b>{m.user.name}</b>
               </span>
@@ -193,114 +397,86 @@ export default function Dashboard() {
   const can = useAccess();
   const overview = items.some((i) => i.href === '/app/reports');
   const approvals = items.some((i) => i.href === '/app/approvals');
-  const actions = items
-    .filter((i) =>
-      ['/admin', '/app/leave', '/app/documents', '/app/self-service'].includes(
-        i.href,
-      ),
-    )
-    .reverse();
+  const active = total - onLeave;
   return (
-    <main>
-      <PageHeader
-        title={'Welcome back, ' + data?.user.name.split(' ')[0]}
-        subtitle="Dashboard"
-      >
-        <span className="flex items-center gap-2 text-sm text-muted">
-          <CalendarDays size={16} />
-          {new Date().toLocaleDateString(undefined, {
-            weekday: 'long',
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-          })}
-        </span>
-      </PageHeader>
+    <main className="space-y-4">
+      <h1 className="sr-only">Dashboard</h1>
       {overview && (
-        <section className="mb-4 space-y-4">
-          <div className="flex items-center gap-2">
-            <h2>Workforce overview</h2>
-            <span className="rounded-full bg-lavender px-2 py-1 text-xs font-medium text-accent">
+        <>
+          <div className="flex items-center gap-2 text-xs text-muted">
+            <span className="rounded bg-accent/10 px-2 py-0.5 font-medium text-accent">
               Demo data
-            </span>
+            </span>{' '}
+            Workforce metrics, schedules and requests
           </div>
           <div
             className={
-              'grid gap-4 sm:grid-cols-2 ' +
-              (approvals ? 'xl:grid-cols-4' : 'xl:grid-cols-3')
+              'grid grid-cols-2 gap-3 sm:gap-4 ' +
+              (approvals
+                ? 'min-[960px]:grid-cols-4'
+                : 'min-[960px]:grid-cols-3')
             }
           >
-            <Summary
-              label="Total employees"
-              value={total}
-              icon={Users}
-              tone="bg-lavender text-accent"
-            />
-            <Summary
-              label="Active employees"
-              value={total - onLeave}
-              icon={UserCheck}
-              tone="bg-teal-50 text-teal-700"
-            />
-            <Summary
-              label="On leave"
-              value={onLeave}
-              icon={CalendarDays}
-              tone="bg-orange-50 text-orange-700"
-            />
+            <Summary label="Total employees" value={total} icon={Users}>
+              <span className="text-emerald-400">
+                +{Math.round((total / growth[0] - 1) * 100)}% this month
+              </span>
+              <svg
+                className="absolute right-4 bottom-4 hidden h-8 w-14 sm:block"
+                viewBox="0 0 60 40"
+                aria-hidden="true"
+              >
+                <path
+                  d={curve(growth, (v) => 242 - v, 10)}
+                  stroke="#22ddea"
+                  strokeWidth="2"
+                  fill="none"
+                />
+              </svg>
+            </Summary>
+            <Summary label="Active employees" value={active} icon={UserCheck}>
+              {Math.round((active / total) * 100)}% active rate
+              <div className="mt-1 h-1.5 rounded bg-slate-700">
+                <div
+                  className="h-full rounded bg-linear-to-r from-sky-500 to-cyan-300"
+                  style={{ width: (active / total) * 100 + '%' }}
+                />
+              </div>
+            </Summary>
             {approvals && (
               <Summary
                 label="Pending approvals"
                 value={pending}
                 icon={ListChecks}
-                tone="bg-blue-50 text-blue-700"
-              />
+              >
+                Leave requests
+              </Summary>
             )}
+            <Summary label="On leave" value={onLeave} icon={CalendarDays}>
+              {leaveTypes[0][1]} on annual leave
+            </Summary>
           </div>
-          <Charts />
+          <div className="grid gap-4 min-[960px]:grid-cols-2">
+            <Trends />
+            <Shifts />
+          </div>
+          <div className="grid gap-4 min-[960px]:grid-cols-3">
+            <LeaveOverview approvals={approvals} />
+            <Distribution />
+            {data && <Activity id={data.session.id} />}
+          </div>
+        </>
+      )}
+      {can('members.read') && data ? (
+        !overview && <Activity id={data.session.id} />
+      ) : (
+        <section className="panel">
+          <h2>My account</h2>
+          <p className="mt-3">{data?.user.name}</p>
+          <p className="text-sm text-muted">{data?.user.email}</p>
+          <p className="mt-3 text-sm">{workspace.companyName}</p>
         </section>
       )}
-      <div className="grid gap-4 md:grid-cols-2">
-        {can('members.read') && data ? (
-          <Activity id={data.session.id} />
-        ) : (
-          <section className="panel">
-            <h2>My account</h2>
-            <div className="my-5 flex items-center gap-3">
-              <span className="grid size-12 shrink-0 place-items-center rounded-full bg-lavender text-xl font-medium text-accent">
-                {data?.user.name.slice(0, 1)}
-              </span>
-              <div>
-                <strong>{data?.user.name}</strong>
-                <p className="text-sm text-muted">{data?.user.email}</p>
-              </div>
-            </div>
-            <p className="border-t border-border pt-4 text-sm text-muted">
-              Company
-            </p>
-            <p className="font-medium">{workspace.companyName}</p>
-          </section>
-        )}
-        <section className="panel">
-          <h2>Quick actions</h2>
-          <div className="mt-3 divide-y divide-border">
-            {actions.map(({ title, icon: Icon, href, description }) => (
-              <Link
-                key={href}
-                href={href}
-                className="flex items-center gap-3 py-3 text-sm hover:text-accent"
-              >
-                <Icon size={17} className="text-primary" />
-                {title}
-                {description && (
-                  <span className="text-xs text-muted">Coming soon</span>
-                )}
-                <ArrowUpRight size={15} className="ml-auto" />
-              </Link>
-            ))}
-          </div>
-        </section>
-      </div>
     </main>
   );
 }

@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/lib/api-client';
 import {
+  getSession,
   requestEmailOtp,
   requestPlatformEmailOtp,
   signInWithEmailOtp,
@@ -51,6 +52,38 @@ export function LoginForm() {
       window.history.replaceState(null, '', `${url.pathname}${url.search}`);
     }
   }, [invitationToken]);
+
+  useEffect(() => {
+    let active = true;
+    async function restoreSession() {
+      try {
+        const session = await getSession();
+        if (!active || !session || invitationToken) return;
+        if (
+          session.session.scope === 'PLATFORM' ||
+          session.session.scope === 'TENANT'
+        ) {
+          queryClient.setQueryData(['auth', 'session'], session);
+          router.replace(
+            session.session.scope === 'PLATFORM' ? '/platform' : '/app',
+          );
+          return;
+        }
+      } catch (restoreError) {
+        if (active) {
+          setError(
+            restoreError instanceof ApiError
+              ? restoreError.message
+              : 'Unable to restore your session. Try again.',
+          );
+        }
+      }
+    }
+    void restoreSession();
+    return () => {
+      active = false;
+    };
+  }, [invitationToken, queryClient, router]);
 
   async function sendOtp() {
     setIsSubmitting(true);
@@ -101,8 +134,14 @@ export function LoginForm() {
           invitationToken || undefined,
         );
       }
-      await queryClient.invalidateQueries({ queryKey: ['auth', 'session'] });
-      router.replace(authScope === 'PLATFORM' ? '/platform' : '/app');
+      const session = await getSession();
+      if (!session) {
+        throw new Error('The sign-in session could not be verified.');
+      }
+      queryClient.setQueryData(['auth', 'session'], session);
+      router.replace(
+        session.session.scope === 'PLATFORM' ? '/platform' : '/app',
+      );
     } catch (signInError) {
       setError(
         signInError instanceof ApiError
@@ -141,7 +180,7 @@ export function LoginForm() {
         >
           <button
             aria-pressed={authScope === 'TENANT'}
-            className="rounded-lg border border-border px-3 py-2 text-sm text-foreground aria-pressed:bg-lavender aria-pressed:border-accent aria-pressed:text-accent"
+            className="rounded-lg border border-border px-3 py-2 text-sm text-foreground aria-pressed:bg-accent/10 aria-pressed:border-accent aria-pressed:text-accent"
             disabled={isSubmitting || otpRequested}
             onClick={() => changeAuthScope('TENANT')}
             type="button"
@@ -150,7 +189,7 @@ export function LoginForm() {
           </button>
           <button
             aria-pressed={authScope === 'PLATFORM'}
-            className="rounded-lg border border-border px-3 py-2 text-sm text-foreground aria-pressed:bg-lavender aria-pressed:border-accent aria-pressed:text-accent"
+            className="rounded-lg border border-border px-3 py-2 text-sm text-foreground aria-pressed:bg-accent/10 aria-pressed:border-accent aria-pressed:text-accent"
             disabled={isSubmitting || otpRequested}
             onClick={() => changeAuthScope('PLATFORM')}
             type="button"
@@ -207,7 +246,7 @@ export function LoginForm() {
           )}
 
           {error && (
-            <p className="text-sm text-rose-700" role="alert">
+            <p className="text-sm text-rose-300" role="alert">
               {error}
             </p>
           )}

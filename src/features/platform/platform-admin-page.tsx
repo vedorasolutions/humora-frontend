@@ -2,12 +2,11 @@
 
 import { FormEvent, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
+import { Building2, CircleCheck, Mail, PauseCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { StatusBadge, useList, ConfirmButton } from '@/components/ui/workspace';
 import { Button } from '@/components/ui/button';
 import { ApiError, apiRequest } from '@/lib/api-client';
-import { getSession, signOut } from '@/lib/auth-api';
 
 interface Company {
   id: string;
@@ -95,12 +94,6 @@ function InviteTenantAdminForm({
 
 export function PlatformAdminPage() {
   const queryClient = useQueryClient();
-  const router = useRouter();
-  const session = useQuery({
-    queryKey: ['auth', 'session'],
-    queryFn: getSession,
-    retry: false,
-  });
   const companies = useQuery({
     queryKey: companiesKey,
     queryFn: () => apiRequest<Company[]>('/platform-admin/companies'),
@@ -163,15 +156,6 @@ export function PlatformAdminPage() {
     onSuccess: () => toast.success('Replacement invitation sent.'),
     onError: (error) => toast.error(errorMessage(error)),
   });
-  const logout = useMutation({
-    mutationFn: signOut,
-    onSuccess: async () => {
-      await queryClient.clear();
-      router.replace('/login?scope=platform');
-    },
-    onError: (error) => toast.error(errorMessage(error)),
-  });
-
   const list = useList(companies.data ?? [], (company) =>
     [company.name, company.status, company.adminEmail, company.slug].join(' '),
   );
@@ -181,30 +165,47 @@ export function PlatformAdminPage() {
   }
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-6xl px-6 py-10 sm:px-10">
-      <header className="mb-10 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">
-            HUMORA / Platform administration
-          </p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-foreground">
-            Companies
-          </h1>
-          <p className="mt-2 text-sm text-muted">{session.data?.user.email}</p>
-        </div>
-        <Button
-          disabled={logout.isPending}
-          onClick={() => logout.mutate()}
-          variant="outline"
-        >
-          Sign out
-        </Button>
-      </header>
-
-      <section className="mb-8 rounded-2xl border border-border bg-surface p-6 sm:p-8">
-        <h2 className="text-xl font-semibold text-foreground">
-          Create a company
-        </h2>
+    <main id="overview" className="space-y-5">
+      <h1 className="text-lg font-semibold">Platform administration</h1>
+      {companies.isSuccess && (
+        <section className="grid grid-cols-2 gap-4 min-[960px]:grid-cols-4">
+          {[
+            {
+              label: 'Total companies',
+              value: companies.data.length,
+              icon: Building2,
+            },
+            {
+              label: 'Active companies',
+              value: companies.data.filter((c) => c.status === 'ACTIVE').length,
+              icon: CircleCheck,
+            },
+            {
+              label: 'Pending invitations',
+              value: companies.data.filter((c) => c.pendingInvitationId).length,
+              icon: Mail,
+            },
+            {
+              label: 'Suspended companies',
+              value: companies.data.filter((c) => c.status === 'SUSPENDED')
+                .length,
+              icon: PauseCircle,
+            },
+          ].map(({ label, value, icon: Icon }) => (
+            <article key={label} className="panel">
+              <div className="flex items-center justify-between gap-1 text-sm">
+                {label}
+                <span className="metric-icon shrink-0">
+                  <Icon size={16} />
+                </span>
+              </div>
+              <strong className="text-2xl">{value}</strong>
+            </article>
+          ))}
+        </section>
+      )}
+      <section id="create" className="panel">
+        <h2 className="text-base font-semibold">Create a company</h2>
         <p className="mt-2 text-sm leading-6 text-muted">
           HUMORA creates its internal tenant slug and sends the initial Tenant
           Admin an invitation link.
@@ -254,7 +255,7 @@ export function PlatformAdminPage() {
               value={form.adminEmail}
             />
           </label>
-          <div className="sm:col-span-2">
+          <div className="sm:col-span-2 [&>button]:h-auto [&>button]:whitespace-normal">
             <Button disabled={createCompany.isPending} type="submit">
               {createCompany.isPending
                 ? 'Creating…'
@@ -264,7 +265,7 @@ export function PlatformAdminPage() {
         </form>
       </section>
 
-      <section className="rounded-2xl border border-border bg-surface p-6 sm:p-8">
+      <section id="companies" className="panel">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-xl font-semibold text-foreground">
@@ -285,7 +286,7 @@ export function PlatformAdminPage() {
           </p>
         )}
         {companies.isError && (
-          <p className="mt-6 text-sm text-rose-700" role="alert">
+          <p className="mt-6 text-sm text-rose-300" role="alert">
             {errorMessage(companies.error)}
           </p>
         )}

@@ -148,7 +148,7 @@ export function StatusPage() {
           readyUnavailable ||
           readiness?.status === 'unavailable') && (
           <div
-            className="mt-5 flex items-start gap-2 text-sm text-rose-700"
+            className="mt-5 flex items-start gap-2 text-sm text-rose-300"
             role="status"
           >
             <CircleAlert

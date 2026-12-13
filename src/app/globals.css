@@ -1,20 +1,20 @@
 @import 'tailwindcss';
 
 :root {
-  color-scheme: light;
-  --background: #f7f7fb;
-  --foreground: #29243e;
-  --surface: #fff;
-  --surface-raised: #f8f7fc;
-  --border: #e6e4ef;
-  --muted: #68657c;
-  --accent: #684aa8;
+  color-scheme: dark;
+  --background: #090f1c;
+  --foreground: #edf3fd;
+  --surface: #141e30;
+  --surface-raised: #1c293d;
+  --border: #27364c;
+  --muted: #9caec6;
+  --accent: #31deed;
 }
 
 @theme inline {
-  --color-primary: #8064c4;
-  --color-sidebar: #29243e;
-  --color-lavender: #e5ddf5;
+  --color-primary: #27cce8;
+  --color-sidebar: #121c2e;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
@@ -36,8 +36,8 @@ body {
 }
 
 ::selection {
-  background: #e5ddf5;
-  color: #29243e;
+  background: #155575;
+  color: #edf3fd;
 }
 @layer base {
   button:enabled,
@@ -45,40 +45,63 @@ body {
     cursor: pointer;
   }
   :focus-visible {
-    outline: 2px solid #8064c4;
+    outline: 2px solid #27cce8;
     outline-offset: 2px;
   }
   input,
   select {
     min-width: 0;
-    accent-color: #8064c4;
+    accent-color: #27cce8;
   }
   main {
     overflow-wrap: anywhere;
   }
   h2 {
+    font-size: 0.9375rem;
     font-weight: 650;
     letter-spacing: -0.02em;
   }
   table th {
-    background: #f7f7fb;
+    background: var(--surface-raised);
   }
   table tr:hover {
-    background: #faf9fd;
+    background: #17253a;
   }
   td,
   th {
     padding-left: 0.6rem;
   }
+  dialog {
+    background: var(--surface);
+  }
   section.bg-surface {
-    box-shadow: 0 2px 5px #29243e04;
+    box-shadow: 0 2px 5px #edf3fd04;
   }
 }
 @layer components {
   .panel {
-    @apply min-w-0 rounded-2xl border border-border bg-white p-5 shadow-xs;
+    @apply min-w-0 rounded-xl border border-border bg-surface p-3 xl:p-4 shadow-sm;
   }
   .field {
     @apply rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm;
+  }
+  .metric-icon {
+    @apply grid size-7 place-items-center rounded-md bg-accent/10 text-accent;
+  }
+  .nav-link {
+    @apply relative flex items-center gap-3 rounded-md px-3 py-2.5 text-[13px] font-medium text-[#c5d1e4] hover:bg-surface-raised;
+  }
+  .nav-link[aria-current='page'] {
+    @apply bg-accent/10 text-accent;
+  }
+  .nav-link[aria-current='page']::before {
+    content: '';
+    @apply absolute -left-3 h-full w-1 rounded-r bg-accent;
+  }
+  .popover {
+    @apply absolute z-30 rounded-lg border border-border bg-surface-raised p-2 text-sm shadow-xl;
+  }
+  .chart-key {
+    @apply inline-block size-2 rounded-full;
   }
 }

@@ -26,8 +26,8 @@ export function StatusBadge({ status }: { status: string }) {
       className={
         'rounded-full px-2.5 py-1 text-xs font-medium capitalize ' +
         (status === 'ACTIVE'
-          ? 'bg-emerald-50 text-emerald-800'
-          : 'bg-amber-50 text-amber-800')
+          ? 'bg-emerald-400/10 text-emerald-300'
+          : 'bg-amber-400/10 text-amber-300')
       }
     >
       {status.toLowerCase()}
