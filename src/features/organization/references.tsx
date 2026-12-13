@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useAccess } from '../workspace/navigation';
+import { full, type Row } from '../people/shared';
 import { Button } from '@/components/ui/button';
 import { ConfirmButton, StatusBadge, useList } from '@/components/ui/workspace';
 import {
@@ -42,6 +44,68 @@ function status(row: Reference) {
   return row.status ?? (row.active ? 'ACTIVE' : 'INACTIVE');
 }
 
+function Head({ department }: { department: Reference }) {
+  const query = useOrganizationData<Row[]>('/employees');
+  const change = useOrganizationChange();
+  const [open, set] = useState(false);
+  const current = query.data?.find(
+    (r) => r.headsDepartmentId === department.id,
+  );
+  return (
+    <>
+      <Button
+        variant="outline"
+        onClick={() => {
+          change.reset();
+          set(true);
+        }}
+      >
+        Head · {full(current)}
+      </Button>
+      {open && (
+        <Editor
+          title={department.name + ' department head'}
+          pending={change.isPending || !query.data}
+          error={change.error || query.error}
+          onClose={() => set(false)}
+          onSave={(form) =>
+            change.mutate(
+              {
+                path: '/employees/departments/' + department.id + '/head',
+                method: 'PUT',
+                body: { employeeId: value(form, 'head') },
+              },
+              { onSuccess: () => set(false) },
+            )
+          }
+        >
+          <label className="col-span-full">
+            Employee
+            <select
+              name="head"
+              className="field"
+              defaultValue={current?.id || ''}
+            >
+              <option value="">Unassigned</option>
+              {query.data
+                ?.filter(
+                  (r) =>
+                    r.department?.id === department.id &&
+                    ['Active', 'Notice Period'].includes(r.status),
+                )
+                .map((r) => (
+                  <option value={r.id} key={r.id}>
+                    {r.code} · {full(r)}
+                  </option>
+                ))}
+            </select>
+          </label>
+        </Editor>
+      )}
+    </>
+  );
+}
+
 export function References({
   kind,
   title,
@@ -50,6 +114,12 @@ export function References({
   title: string;
 }) {
   const branch = kind === 'branches';
+  const can = useAccess();
+  const heads =
+    kind === 'departments' &&
+    can('employees.read') &&
+    can('employees.manage') &&
+    (can('members.read_all') || can('branches.manage'));
   const shift = kind === 'shifts';
   const optional = kind === 'banks' || kind === 'employment-types';
   const hasDescription = !branch && kind !== 'banks';
@@ -205,6 +275,7 @@ export function References({
                         >
                           Edit
                         </Button>
+                        {heads && <Head department={row} />}
                         <ConfirmButton
                           label={action}
                           message={action + ' ' + row.name + '?'}

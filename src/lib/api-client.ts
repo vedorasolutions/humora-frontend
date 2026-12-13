@@ -1,4 +1,4 @@
-const API_BASE_URL =
+export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1';
 
 export class ApiError extends Error {
@@ -20,7 +20,11 @@ export async function apiRequest<T>(
   try {
     const headers = new Headers(init.headers);
     headers.set('Accept', 'application/json');
-    if (init.body && !headers.has('Content-Type')) {
+    if (
+      init.body &&
+      !(init.body instanceof FormData) &&
+      !headers.has('Content-Type')
+    ) {
       headers.set('Content-Type', 'application/json');
     }
     response = await fetch(`${API_BASE_URL}${path}`, {

@@ -47,15 +47,15 @@ export function navigation(permissions: string[]) {
       href: '/app/employees',
       title: 'Employees',
       icon: Users,
-      visible: people,
+      visible: has('employees.read'),
       description: 'Find employee profiles and work contact details.',
     },
     {
       href: '/app/documents',
       title: 'Documents',
       icon: Files,
-      visible: true,
-      description: 'Access your employment documents and company policies.',
+      visible: has('documents.read'),
+      description: 'Manage company and employee documents.',
     },
     {
       href: '/app/self-service',

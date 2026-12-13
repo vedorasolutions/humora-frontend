@@ -18,7 +18,7 @@ import {
 } from '@/features/workspace/navigation';
 import {
   departments,
-  total,
+  total as demoTotal,
   pending,
   onLeave,
   attendance,
@@ -397,7 +397,16 @@ export default function Dashboard() {
   const can = useAccess();
   const overview = items.some((i) => i.href === '/app/reports');
   const approvals = items.some((i) => i.href === '/app/approvals');
-  const active = total - onLeave;
+  const headcount = useQuery({
+    queryKey: ['organization', data?.session.id, '/employees'],
+    queryFn: () => apiRequest<{ status: string }[]>('/employees'),
+    enabled: !!data && overview && can('employees.read'),
+  });
+  const total = headcount.data?.length ?? demoTotal;
+  const active =
+    headcount.data?.filter((e) =>
+      ['Active', 'Notice Period'].includes(e.status),
+    ).length ?? demoTotal - onLeave;
   return (
     <main className="space-y-4">
       <h1 className="sr-only">Dashboard</h1>
@@ -407,7 +416,9 @@ export default function Dashboard() {
             <span className="rounded bg-accent/10 px-2 py-0.5 font-medium text-accent">
               Demo data
             </span>{' '}
-            Workforce metrics, schedules and requests
+            {headcount.data
+              ? 'Charts, schedules and requests · Employee counts are live'
+              : 'Workforce metrics, schedules and requests'}
           </div>
           <div
             className={
@@ -419,7 +430,11 @@ export default function Dashboard() {
           >
             <Summary label="Total employees" value={total} icon={Users}>
               <span className="text-emerald-400">
-                +{Math.round((total / growth[0] - 1) * 100)}% this month
+                {headcount.data
+                  ? 'Live directory'
+                  : '+' +
+                    Math.round((total / growth[0] - 1) * 100) +
+                    '% this month'}
               </span>
               <svg
                 className="absolute right-4 bottom-4 hidden h-8 w-14 sm:block"
@@ -435,11 +450,11 @@ export default function Dashboard() {
               </svg>
             </Summary>
             <Summary label="Active employees" value={active} icon={UserCheck}>
-              {Math.round((active / total) * 100)}% active rate
+              {Math.round((active / (total || 1)) * 100)}% active rate
               <div className="mt-1 h-1.5 rounded bg-slate-700">
                 <div
                   className="h-full rounded bg-linear-to-r from-sky-500 to-cyan-300"
-                  style={{ width: (active / total) * 100 + '%' }}
+                  style={{ width: (active / (total || 1)) * 100 + '%' }}
                 />
               </div>
             </Summary>

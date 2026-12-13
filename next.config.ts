@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ['127.0.0.1'],
   agentRules: false,
   experimental: {
+    workerThreads: true,
+    useTypeScriptCli: false,
     agentUpgrade: false,
   },
 };
