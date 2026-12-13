@@ -3,8 +3,9 @@ import { apiRequest } from '@/lib/api-client';
 export interface AuthSession {
   session: {
     id: string;
-    tenantId: string;
-    membershipId: string;
+    scope: 'TENANT' | 'PLATFORM';
+    tenantId: string | null;
+    membershipId: string | null;
     expiresAt: string;
     absoluteExpiresAt: string;
   };
@@ -34,6 +35,14 @@ export async function requestEmailOtp(
   });
 }
 
+export async function requestPlatformEmailOtp(email: string): Promise<void> {
+  await apiRequest('/auth/email-otp/send-verification-otp', {
+    method: 'POST',
+    headers: { 'x-humora-auth-scope': 'platform' },
+    body: JSON.stringify({ email, type: 'sign-in' }),
+  });
+}
+
 export async function signInWithEmailOtp(
   email: string,
   otp: string,
@@ -48,6 +57,16 @@ export async function signInWithEmailOtp(
       tenantSlug,
       ...(invitationToken ? { invitationToken } : {}),
     }),
+  });
+}
+
+export async function signInWithPlatformEmailOtp(
+  email: string,
+  otp: string,
+): Promise<void> {
+  await apiRequest('/auth/sign-in/email-otp', {
+    method: 'POST',
+    body: JSON.stringify({ email, otp, authScope: 'platform' }),
   });
 }
 

@@ -8,7 +8,11 @@ import { getSession } from '@/lib/auth-api';
 
 export function AuthGate({
   children,
-}: Readonly<{ children: React.ReactNode }>) {
+  scope = 'TENANT',
+}: Readonly<{
+  children: React.ReactNode;
+  scope?: 'TENANT' | 'PLATFORM';
+}>) {
   const router = useRouter();
   const session = useQuery({
     queryKey: ['auth', 'session'],
@@ -18,11 +22,19 @@ export function AuthGate({
 
   useEffect(() => {
     if (session.isSuccess && !session.data) {
-      router.replace('/login');
+      router.replace(scope === 'PLATFORM' ? '/login?scope=platform' : '/login');
+    } else if (session.isSuccess && session.data?.session.scope !== scope) {
+      router.replace(
+        session.data?.session.scope === 'PLATFORM' ? '/platform' : '/app',
+      );
     }
-  }, [router, session.data, session.isSuccess]);
+  }, [router, scope, session.data, session.isSuccess]);
 
-  if (session.isPending || (session.isSuccess && !session.data)) {
+  if (
+    session.isPending ||
+    (session.isSuccess &&
+      (!session.data || session.data.session.scope !== scope))
+  ) {
     return (
       <main className="mx-auto flex min-h-screen max-w-5xl items-center px-6">
         <p className="text-sm text-muted" role="status">
@@ -41,7 +53,10 @@ export function AuthGate({
         <p className="mt-2 text-sm text-muted">
           Check that the backend is available, then sign in again.
         </p>
-        <Link className="mt-4 text-sm text-accent underline" href="/login">
+        <Link
+          className="mt-4 text-sm text-accent underline"
+          href={scope === 'PLATFORM' ? '/login?scope=platform' : '/login'}
+        >
           Go to sign in
         </Link>
       </main>

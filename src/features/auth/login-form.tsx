@@ -5,13 +5,21 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/lib/api-client';
-import { requestEmailOtp, signInWithEmailOtp } from '@/lib/auth-api';
+import {
+  requestEmailOtp,
+  requestPlatformEmailOtp,
+  signInWithEmailOtp,
+  signInWithPlatformEmailOtp,
+} from '@/lib/auth-api';
 import { Button } from '@/components/ui/button';
 
 export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
+  const [authScope, setAuthScope] = useState<'TENANT' | 'PLATFORM'>(() =>
+    searchParams.get('scope') === 'platform' ? 'PLATFORM' : 'TENANT',
+  );
   const [tenantSlugOverride, setTenantSlugOverride] = useState<string>();
   const tenantSlug = tenantSlugOverride ?? searchParams.get('tenantSlug') ?? '';
   const [email, setEmail] = useState('');
@@ -28,6 +36,14 @@ export function LoginForm() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
+  function changeAuthScope(scope: 'TENANT' | 'PLATFORM') {
+    setAuthScope(scope);
+    setOtp('');
+    setOtpRequested(false);
+    setMessage('');
+    setError('');
+  }
+
   useEffect(() => {
     if (invitationToken) {
       const url = new URL(window.location.href);
@@ -41,11 +57,15 @@ export function LoginForm() {
     setError('');
     setMessage('');
     try {
-      await requestEmailOtp(
-        email.trim(),
-        tenantSlug.trim(),
-        invitationToken || undefined,
-      );
+      if (authScope === 'PLATFORM') {
+        await requestPlatformEmailOtp(email.trim());
+      } else {
+        await requestEmailOtp(
+          email.trim(),
+          tenantSlug.trim(),
+          invitationToken || undefined,
+        );
+      }
       setOtpRequested(true);
       setMessage(
         'If your details are eligible, a one-time code has been sent to your email.',
@@ -71,14 +91,18 @@ export function LoginForm() {
     setIsSubmitting(true);
     setError('');
     try {
-      await signInWithEmailOtp(
-        email.trim(),
-        otp.trim(),
-        tenantSlug.trim(),
-        invitationToken || undefined,
-      );
+      if (authScope === 'PLATFORM') {
+        await signInWithPlatformEmailOtp(email.trim(), otp.trim());
+      } else {
+        await signInWithEmailOtp(
+          email.trim(),
+          otp.trim(),
+          tenantSlug.trim(),
+          invitationToken || undefined,
+        );
+      }
       await queryClient.invalidateQueries({ queryKey: ['auth', 'session'] });
-      router.replace('/app');
+      router.replace(authScope === 'PLATFORM' ? '/platform' : '/app');
     } catch (signInError) {
       setError(
         signInError instanceof ApiError
@@ -110,19 +134,46 @@ export function LoginForm() {
           Sign in with a one-time email code. No password is required.
         </p>
 
+        <div
+          aria-label="Account type"
+          className="mt-5 grid grid-cols-2 gap-2"
+          role="group"
+        >
+          <button
+            aria-pressed={authScope === 'TENANT'}
+            className="rounded-lg border border-border px-3 py-2 text-sm text-slate-200 aria-pressed:border-accent aria-pressed:text-accent"
+            disabled={isSubmitting || otpRequested}
+            onClick={() => changeAuthScope('TENANT')}
+            type="button"
+          >
+            Company member
+          </button>
+          <button
+            aria-pressed={authScope === 'PLATFORM'}
+            className="rounded-lg border border-border px-3 py-2 text-sm text-slate-200 aria-pressed:border-accent aria-pressed:text-accent"
+            disabled={isSubmitting || otpRequested}
+            onClick={() => changeAuthScope('PLATFORM')}
+            type="button"
+          >
+            Platform admin
+          </button>
+        </div>
+
         <form className="mt-6 space-y-4" onSubmit={submit}>
-          <label className="block space-y-2 text-sm font-medium text-slate-200">
-            Tenant slug
-            <input
-              autoComplete="organization"
-              className="w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-white outline-none transition focus:border-accent"
-              disabled={isSubmitting || otpRequested}
-              onChange={(event) => setTenantSlugOverride(event.target.value)}
-              pattern="[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
-              required
-              value={tenantSlug}
-            />
-          </label>
+          {authScope === 'TENANT' && (
+            <label className="block space-y-2 text-sm font-medium text-slate-200">
+              Tenant slug
+              <input
+                autoComplete="organization"
+                className="w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-white outline-none transition focus:border-accent"
+                disabled={isSubmitting || otpRequested}
+                onChange={(event) => setTenantSlugOverride(event.target.value)}
+                pattern="[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+                required
+                value={tenantSlug}
+              />
+            </label>
+          )}
 
           <label className="block space-y-2 text-sm font-medium text-slate-200">
             Work email

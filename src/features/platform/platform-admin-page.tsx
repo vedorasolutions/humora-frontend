@@ -1,0 +1,367 @@
+'use client';
+
+import { FormEvent, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { ApiError, apiRequest } from '@/lib/api-client';
+import { getSession, signOut } from '@/lib/auth-api';
+
+interface Company {
+  id: string;
+  slug: string;
+  name: string;
+  status: 'ACTIVE' | 'SUSPENDED' | 'PROVISIONING' | 'CLOSED';
+  createdAt: string;
+  adminEmail: string | null;
+  adminName: string | null;
+  adminMembershipStatus: 'INVITED' | 'ACTIVE' | 'SUSPENDED' | 'REVOKED' | null;
+  pendingInvitationId: string | null;
+  pendingInvitationExpiresAt: string | null;
+}
+
+interface CreateCompanyInput {
+  companyName: string;
+  adminName: string;
+  adminEmail: string;
+}
+
+interface InviteTenantAdminInput {
+  adminName: string;
+  adminEmail: string;
+}
+
+const companiesKey = ['platform-admin', 'companies'] as const;
+
+function errorMessage(error: unknown): string {
+  return error instanceof ApiError
+    ? error.message
+    : 'The request could not be completed. Try again.';
+}
+
+function InviteTenantAdminForm({
+  isPending,
+  onInvite,
+}: {
+  isPending: boolean;
+  onInvite: (input: InviteTenantAdminInput) => void;
+}) {
+  const [adminName, setAdminName] = useState('');
+  const [adminEmail, setAdminEmail] = useState('');
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    onInvite({ adminName, adminEmail });
+    setAdminName('');
+    setAdminEmail('');
+  }
+
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer text-accent">
+        Invite Tenant Admin
+      </summary>
+      <form className="mt-3 grid gap-3" onSubmit={submit}>
+        <label className="space-y-1 text-slate-200">
+          Admin name
+          <input
+            className="w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-white outline-none focus:border-accent"
+            maxLength={120}
+            minLength={2}
+            onChange={(event) => setAdminName(event.target.value)}
+            required
+            value={adminName}
+          />
+        </label>
+        <label className="space-y-1 text-slate-200">
+          Admin email
+          <input
+            className="w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-white outline-none focus:border-accent"
+            onChange={(event) => setAdminEmail(event.target.value)}
+            required
+            type="email"
+            value={adminEmail}
+          />
+        </label>
+        <Button disabled={isPending} type="submit">
+          {isPending ? 'Sending…' : 'Send invitation'}
+        </Button>
+      </form>
+    </details>
+  );
+}
+
+export function PlatformAdminPage() {
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const session = useQuery({
+    queryKey: ['auth', 'session'],
+    queryFn: getSession,
+    retry: false,
+  });
+  const companies = useQuery({
+    queryKey: companiesKey,
+    queryFn: () => apiRequest<Company[]>('/platform-admin/companies'),
+  });
+  const [form, setForm] = useState<CreateCompanyInput>({
+    companyName: '',
+    adminName: '',
+    adminEmail: '',
+  });
+
+  const createCompany = useMutation({
+    mutationFn: (input: CreateCompanyInput) =>
+      apiRequest('/platform-admin/companies', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+    onSuccess: async () => {
+      toast.success('Company created and Tenant Admin invitation sent.');
+      setForm({ companyName: '', adminName: '', adminEmail: '' });
+      await queryClient.invalidateQueries({ queryKey: companiesKey });
+    },
+    onError: async (error) => {
+      toast.error(errorMessage(error));
+      await queryClient.invalidateQueries({ queryKey: companiesKey });
+    },
+  });
+  const inviteTenantAdmin = useMutation({
+    mutationFn: (input: InviteTenantAdminInput & { tenantId: string }) =>
+      apiRequest(`/platform-admin/companies/${input.tenantId}/invitations`, {
+        method: 'POST',
+        body: JSON.stringify({
+          adminName: input.adminName,
+          adminEmail: input.adminEmail,
+        }),
+      }),
+    onSuccess: async () => {
+      toast.success('Tenant Admin invitation sent.');
+      await queryClient.invalidateQueries({ queryKey: companiesKey });
+    },
+    onError: async (error) => {
+      toast.error(errorMessage(error));
+      await queryClient.invalidateQueries({ queryKey: companiesKey });
+    },
+  });
+  const updateStatus = useMutation({
+    mutationFn: (input: { tenantId: string; status: 'ACTIVE' | 'SUSPENDED' }) =>
+      apiRequest(`/platform-admin/companies/${input.tenantId}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: input.status }),
+      }),
+    onSuccess: async () =>
+      queryClient.invalidateQueries({ queryKey: companiesKey }),
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+  const resendInvitation = useMutation({
+    mutationFn: (tenantId: string) =>
+      apiRequest(`/platform-admin/companies/${tenantId}/resend-invitation`, {
+        method: 'POST',
+      }),
+    onSuccess: () => toast.success('Replacement invitation sent.'),
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+  const logout = useMutation({
+    mutationFn: signOut,
+    onSuccess: async () => {
+      await queryClient.clear();
+      router.replace('/login?scope=platform');
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+
+  function submitCompany(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    createCompany.mutate(form);
+  }
+
+  return (
+    <main className="mx-auto min-h-screen w-full max-w-6xl px-6 py-10 sm:px-10">
+      <header className="mb-10 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">
+            Platform administration
+          </p>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">
+            Companies
+          </h1>
+          <p className="mt-2 text-sm text-muted">{session.data?.user.email}</p>
+        </div>
+        <Button
+          disabled={logout.isPending}
+          onClick={() => logout.mutate()}
+          variant="outline"
+        >
+          Sign out
+        </Button>
+      </header>
+
+      <section className="mb-8 rounded-2xl border border-border bg-surface p-6 sm:p-8">
+        <h2 className="text-xl font-semibold text-white">Create a company</h2>
+        <p className="mt-2 text-sm leading-6 text-muted">
+          HUMORA creates its internal tenant slug and sends the initial Tenant
+          Admin an invitation link.
+        </p>
+        <form
+          className="mt-6 grid gap-4 sm:grid-cols-2"
+          onSubmit={submitCompany}
+        >
+          <label className="space-y-2 text-sm font-medium text-slate-200 sm:col-span-2">
+            Company name
+            <input
+              autoComplete="organization"
+              className="w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-white outline-none focus:border-accent"
+              maxLength={160}
+              minLength={2}
+              onChange={(event) =>
+                setForm({ ...form, companyName: event.target.value })
+              }
+              required
+              value={form.companyName}
+            />
+          </label>
+          <label className="space-y-2 text-sm font-medium text-slate-200">
+            Tenant Admin name
+            <input
+              autoComplete="name"
+              className="w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-white outline-none focus:border-accent"
+              maxLength={120}
+              minLength={2}
+              onChange={(event) =>
+                setForm({ ...form, adminName: event.target.value })
+              }
+              required
+              value={form.adminName}
+            />
+          </label>
+          <label className="space-y-2 text-sm font-medium text-slate-200">
+            Tenant Admin email
+            <input
+              autoComplete="email"
+              className="w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-white outline-none focus:border-accent"
+              onChange={(event) =>
+                setForm({ ...form, adminEmail: event.target.value })
+              }
+              required
+              type="email"
+              value={form.adminEmail}
+            />
+          </label>
+          <div className="sm:col-span-2">
+            <Button disabled={createCompany.isPending} type="submit">
+              {createCompany.isPending
+                ? 'Creating…'
+                : 'Create company and invite admin'}
+            </Button>
+          </div>
+        </form>
+      </section>
+
+      <section className="rounded-2xl border border-border bg-surface p-6 sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-semibold text-white">Company access</h2>
+            <p className="mt-1 text-sm text-muted">
+              Manage activation and resend outstanding invitations.
+            </p>
+          </div>
+          <Button onClick={() => void companies.refetch()} variant="outline">
+            Refresh
+          </Button>
+        </div>
+
+        {companies.isPending && (
+          <p className="mt-6 text-sm text-muted" role="status">
+            Loading companies…
+          </p>
+        )}
+        {companies.isError && (
+          <p className="mt-6 text-sm text-rose-200" role="alert">
+            {errorMessage(companies.error)}
+          </p>
+        )}
+        {companies.isSuccess && companies.data.length === 0 && (
+          <p className="mt-6 text-sm text-muted">
+            No companies have been created yet.
+          </p>
+        )}
+        {companies.data && companies.data.length > 0 && (
+          <ul className="mt-6 divide-y divide-border">
+            {companies.data.map((company) => (
+              <li
+                className="flex flex-col gap-4 py-5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                key={company.id}
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <h3 className="font-semibold text-white">{company.name}</h3>
+                    <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted">
+                      {company.status}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm text-muted">
+                    Tenant slug: {company.slug}
+                  </p>
+                  <p className="mt-1 text-sm text-muted">
+                    Tenant Admin: {company.adminEmail ?? 'Not assigned'}{' '}
+                    {company.adminMembershipStatus
+                      ? `(${company.adminMembershipStatus.toLowerCase()})`
+                      : ''}
+                  </p>
+                  {company.pendingInvitationExpiresAt && (
+                    <p className="mt-1 text-xs text-muted">
+                      Invitation expires{' '}
+                      {new Date(
+                        company.pendingInvitationExpiresAt,
+                      ).toLocaleDateString()}
+                    </p>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {!company.pendingInvitationId &&
+                    company.status === 'ACTIVE' &&
+                    (!company.adminMembershipStatus ||
+                      company.adminMembershipStatus === 'SUSPENDED' ||
+                      company.adminMembershipStatus === 'REVOKED') && (
+                      <InviteTenantAdminForm
+                        isPending={inviteTenantAdmin.isPending}
+                        onInvite={(input) =>
+                          inviteTenantAdmin.mutate({
+                            ...input,
+                            tenantId: company.id,
+                          })
+                        }
+                      />
+                    )}
+                  {company.pendingInvitationId && (
+                    <Button
+                      disabled={resendInvitation.isPending}
+                      onClick={() => resendInvitation.mutate(company.id)}
+                      variant="outline"
+                    >
+                      Resend invitation
+                    </Button>
+                  )}
+                  <Button
+                    disabled={updateStatus.isPending}
+                    onClick={() =>
+                      updateStatus.mutate({
+                        tenantId: company.id,
+                        status:
+                          company.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE',
+                      })
+                    }
+                    variant="outline"
+                  >
+                    {company.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </main>
+  );
+}
