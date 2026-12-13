@@ -41,8 +41,7 @@ export function navigation(permissions: string[]) {
       href: '/app/organization',
       title: 'Organization',
       icon: Building2,
-      visible: has('branches.read'),
-      description: 'Explore departments, locations and reporting lines.',
+      visible: has('organization.manage') || has('branches.manage'),
     },
     {
       href: '/app/employees',

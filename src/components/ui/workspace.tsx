@@ -79,7 +79,11 @@ export function ConfirmButton({
     </>
   );
 }
-export function useList<T>(rows: T[], describe: (row: T) => string) {
+export function useList<T>(
+  rows: T[],
+  describe: (row: T) => string,
+  placeholder = 'Search by name or status',
+) {
   const [search, setSearch] = useState('');
   const [index, setIndex] = useState(0);
   const filtered = rows.filter((row) =>
@@ -94,8 +98,8 @@ export function useList<T>(rows: T[], describe: (row: T) => string) {
         <input
           type="search"
           className="field"
-          placeholder="Search by name or status"
-          aria-label="Search by name or status"
+          placeholder={placeholder}
+          aria-label={placeholder}
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);
