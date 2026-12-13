@@ -42,7 +42,7 @@ type Doc = {
   manage: boolean;
   verify: boolean;
 };
-type Library = {
+export type Library = {
   rows: Doc[];
   categories: Category[];
   types: Type[];
@@ -106,28 +106,55 @@ function OwnerSelect({
     </select>
   );
 }
-export function Documents({ employeeId }: { employeeId?: string }) {
+export function Documents({
+  employeeId,
+  portal,
+}: {
+  employeeId?: string;
+  portal?: 'mine' | 'company' | { report: string };
+}) {
+  const path =
+    typeof portal === 'object'
+      ? '/self-service/team/' + portal.report + '/documents'
+      : portal
+        ? '/self-service/documents/' + portal
+        : '/documents';
   const query = useOrganizationData<Library>(
-    '/documents' + (employeeId ? '?employeeId=' + employeeId : ''),
+    path + (!portal && employeeId ? '?employeeId=' + employeeId : ''),
   );
   if (!query.data || query.error)
     return <Loading error={query.error} retry={query.refetch} />;
-  return <LibraryView data={query.data} employeeId={employeeId} />;
+  return (
+    <LibraryView
+      key={path}
+      data={query.data}
+      employeeId={employeeId}
+      path={path}
+      mode={typeof portal === 'object' ? 'report' : portal}
+    />
+  );
 }
 function LibraryView({
   data,
   employeeId,
+  path,
+  mode,
 }: {
   data: Library;
   employeeId?: string;
+  path: string;
+  mode?: 'report' | 'mine' | 'company';
 }) {
   const can = useAccess(),
     save = useSave();
   const [tab, set] = useState('Current'),
     [editor, open] = useState<EditorState>(),
     [typeId, choose] = useState('');
-  const owner = employeeId ? 'Employee' : 'Organization';
-  const configure = can('documents.configure') && data.global;
+  const owner =
+    employeeId || mode === 'mine' || mode === 'report'
+      ? 'Employee'
+      : 'Organization';
+  const configure = !mode && can('documents.configure') && data.global;
   const types = data.types.filter(
     (t) =>
       t.owner === owner &&
@@ -182,7 +209,7 @@ function LibraryView({
       if (editor.doc) f.set('documentId', editor.doc.id);
       const ids = f.getAll('branches');
       if (ids.length) f.set('branches', ids.join(','));
-      save.mutate({ path: '/documents', body: f }, done);
+      save.mutate({ path, body: f }, done);
       return;
     }
     const type = editor.kind === 'Type';
@@ -205,7 +232,7 @@ function LibraryView({
     );
   }
   function file(d: Doc, v: Version) {
-    const path = '/documents/' + d.id + '/versions/' + v.id;
+    const filePath = path + '/' + d.id + '/versions/' + v.id;
     const exp = expiryLabel(data.today, v.expiry);
     return (
       <div key={v.id} className="space-y-1 py-2">
@@ -220,13 +247,16 @@ function LibraryView({
           <StatusBadge
             status={v.status === 'Verified' ? 'VERIFIED' : v.status}
           />
-          <button className={link} onClick={() => download(path, v.filename)}>
+          <button
+            className={link}
+            onClick={() => download(filePath, v.filename)}
+          >
             Download
           </button>
           {(v.mime === 'application/pdf' || v.mime.startsWith('image/')) && (
             <button
               className={link}
-              onClick={() => download(path, v.filename, true)}
+              onClick={() => download(filePath, v.filename, true)}
             >
               Preview
             </button>
@@ -249,7 +279,7 @@ function LibraryView({
         <h2 className="mr-auto">{owner} documents</h2>
         {[
           'Current',
-          'Archived',
+          ...(!mode ? ['Archived'] : []),
           ...(configure ? ['Categories', 'Types'] : []),
         ].map((t) => (
           <button
@@ -268,7 +298,7 @@ function LibraryView({
             Add {kind.toLowerCase()}
           </Button>
         ) : (
-          can('documents.manage') && (
+          (mode ? mode === 'mine' : can('documents.manage')) && (
             <Button
               disabled={!types.length}
               onClick={() => edit({ kind: 'Upload' })}
@@ -308,7 +338,7 @@ function LibraryView({
         </div>
       ) : (
         <>
-          {tab === 'Current' && (
+          {tab === 'Current' && (!mode || mode === 'mine') && (
             <div className="rounded-lg border border-border p-3">
               {!types.length ? (
                 'No active types. ' +
@@ -368,19 +398,21 @@ function LibraryView({
                           Replace
                         </Button>
                       )}
-                      <Button
-                        disabled={save.isPending}
-                        variant="outline"
-                        onClick={() =>
-                          decide(d, d.archived ? 'Restore' : 'Archive')
-                        }
-                      >
-                        {d.archived ? 'Restore' : 'Archive'}
-                      </Button>
+                      {!mode && (
+                        <Button
+                          disabled={save.isPending}
+                          variant="outline"
+                          onClick={() =>
+                            decide(d, d.archived ? 'Restore' : 'Archive')
+                          }
+                        >
+                          {d.archived ? 'Restore' : 'Archive'}
+                        </Button>
+                      )}
                     </>
                   )}
                 </div>
-                {!employeeId && (
+                {!mode && !employeeId && (
                   <p className="text-xs text-muted">
                     {d.allBranches
                       ? 'All branches'
@@ -471,7 +503,7 @@ function LibraryView({
                   required={selected?.expiryRequired}
                 />
               </label>
-              {!employeeId && !editor.doc && (
+              {!mode && !employeeId && !editor.doc && (
                 <>
                   <p className="col-span-full">
                     Visible branches{' '}

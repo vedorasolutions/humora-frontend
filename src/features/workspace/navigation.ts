@@ -63,13 +63,13 @@ export function navigation(permissions: string[]) {
       icon: UserRound,
       visible: true,
       description:
-        'Review your profile and request updates to personal details.',
+        'Manage personal information, documents and your holiday calendar.',
     },
     {
       href: '/app/team',
       title: 'My Team',
       icon: Network,
-      visible: people,
+      visible: true,
       description: 'See your team roster and availability.',
     },
     {

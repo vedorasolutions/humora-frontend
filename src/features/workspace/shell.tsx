@@ -24,10 +24,21 @@ import { getSession, signOut } from '@/lib/auth-api';
 import { apiRequest } from '@/lib/api-client';
 import { WorkspaceContext, type Workspace, navigation } from './navigation';
 
-export function Shell({ children }: { children: React.ReactNode }) {
-  const path = usePathname();
+export function useLogout() {
   const router = useRouter();
   const client = useQueryClient();
+  return useMutation({
+    mutationFn: signOut,
+    onSuccess: () => {
+      client.setQueryData(['auth', 'session'], null);
+      client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' });
+      router.replace('/login');
+    },
+    onError: () => toast.error('Unable to sign out. Try again.'),
+  });
+}
+export function Shell({ children }: { children: React.ReactNode }) {
+  const path = usePathname();
   const [small, setSmall] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
   const { data: auth } = useQuery({
@@ -43,15 +54,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     enabled: !!auth && !platform,
     refetchOnWindowFocus: true,
   });
-  const logout = useMutation({
-    mutationFn: signOut,
-    onSuccess: () => {
-      client.setQueryData(['auth', 'session'], null);
-      client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' });
-      router.replace('/login');
-    },
-    onError: () => toast.error('Unable to sign out. Try again.'),
-  });
+  const logout = useLogout();
   if (!auth) return null;
   const items = platform
     ? [

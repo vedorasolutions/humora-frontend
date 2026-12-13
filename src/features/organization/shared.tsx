@@ -17,6 +17,9 @@ export function useOrganizationData<T>(path: string) {
     queryKey: ['organization', session.data?.session.id, path],
     queryFn: () => apiRequest<T>(path),
     enabled: !!session.data,
+    ...(path.startsWith('/self-service')
+      ? { staleTime: 0, gcTime: 0, refetchOnWindowFocus: true }
+      : {}),
   });
 }
 

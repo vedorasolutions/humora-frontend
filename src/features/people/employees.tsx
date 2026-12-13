@@ -27,13 +27,13 @@ import {
   type Detail,
 } from './shared';
 const base = '/app/employees';
-function Photo({ row }: { row: Row }) {
+export function Photo({ row, path }: { row: Row; path?: string }) {
   const [src, set] = useState('');
   useEffect(() => {
     if (!row.photo) return;
     let url = '',
       done = false;
-    void binary('/employees/' + row.id + '/photo')
+    void binary(path ?? '/employees/' + row.id + '/photo')
       .then((blob) => {
         if (!done) {
           url = URL.createObjectURL(blob);
@@ -45,7 +45,7 @@ function Photo({ row }: { row: Row }) {
       done = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [row]);
+  }, [row, path]);
   return (
     <span
       aria-hidden
