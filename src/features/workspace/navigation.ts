@@ -83,7 +83,7 @@ export function navigation(permissions: string[]) {
       href: '/app/approvals',
       title: 'Approvals',
       icon: ListChecks,
-      visible: people && has('members.update'),
+      visible: true,
       description: 'Review requests awaiting your decision.',
     },
     {

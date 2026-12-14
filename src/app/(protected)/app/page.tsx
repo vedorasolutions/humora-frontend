@@ -256,10 +256,7 @@ function Shifts() {
 
 function LeaveOverview({ approvals }: { approvals: boolean }) {
   const { data } = useLeave('admin', false);
-  const requests =
-    data?.applications
-      .filter((a) => a.status === 'Pending' || a.cancelling)
-      .slice(0, 5) ?? [];
+  const requests = data?.applications.filter((a) => a.review).slice(0, 5) ?? [];
   const counts = new Map<string, number>();
   for (const a of data?.applications ?? [])
     if (
@@ -416,9 +413,7 @@ export default function Dashboard() {
   const approvals = can('leave.approve');
   const hr = approvals || can('leave.manage');
   const leave = useLeave('admin', false, overview && hr).data;
-  const pending = leave?.applications.filter(
-    (a) => a.cancelling || a.status === 'Pending',
-  ).length;
+  const pending = leave?.applications.filter((a) => a.review).length;
   const onLeave = leave
     ? new Set(
         leave.applications

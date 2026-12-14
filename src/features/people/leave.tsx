@@ -36,6 +36,20 @@ type Employee = Item & {
   balances: Balance[];
 };
 type Application = {
+  professional: string;
+  version: number;
+  redacted: boolean;
+  progress: {
+    request: string;
+    outcome: string;
+    labels: string[];
+    name: string;
+    assigned: string[];
+    stage: number;
+    total: number;
+    pending: boolean;
+    choices: Item[];
+  };
   id: string;
   employee: string;
   type: string;
@@ -55,6 +69,9 @@ type Application = {
     action: string;
     reason: string;
     actor: string;
+    assigned?: string[];
+    previous?: string[];
+    stage?: number;
   }[];
 };
 type Data = Schedule & {
@@ -65,7 +82,7 @@ type Data = Schedule & {
   employees: Employee[];
   applications: Application[];
 };
-type Mode = 'self' | 'admin' | 'team';
+type Mode = 'inbox' | 'history' | 'monitor' | 'self' | 'admin' | 'team';
 type Dialog = {
   title: string;
   fields: ReactNode;
@@ -80,7 +97,7 @@ const types = 'Leave Types',
 const short = (s: string) => s.slice(0, 10);
 const policyName = (p: Policy) =>
   p.name + ' / ' + p.created.slice(0, 19).replace('T', ' ') + ' UTC';
-function post<T>(path: string, body: object) {
+export function post<T>(path: string, body: object) {
   return apiRequest<T>('/leave/' + path, {
     method: 'POST',
     body: JSON.stringify(body),
@@ -127,7 +144,7 @@ export function MyBalances() {
     </section>
   );
 }
-function Table({
+export function Table({
   headers,
   rows,
 }: {
@@ -180,7 +197,9 @@ function Table({
           </tbody>
         </table>
       </div>
-      {!rows.length && <p className="py-4 text-muted">No records yet.</p>}
+      {!list.rows.length && (
+        <p className="py-4 text-muted">No matching records.</p>
+      )}
     </>
   );
 }
@@ -304,9 +323,23 @@ function Detail({
   a: Application;
   mode: Mode;
   today: string;
-  act: (action: string, reason: string) => void;
+  act: (action: string, reason: string, target?: string) => void;
 }) {
   const [reason, set] = useState('');
+  const [target, pick] = useState('');
+  const p = a.progress;
+  const reassign = mode === 'monitor' && p.pending && !a.own;
+  const decide = (action: string) => {
+    if (
+      window.confirm(
+        action +
+          ' this ' +
+          (a.cancelling ? 'cancellation' : 'leave request') +
+          '?',
+      )
+    )
+      act(action, reason, target);
+  };
   const actions =
     mode === 'self' && a.own
       ? a.status === 'Pending'
@@ -328,7 +361,26 @@ function Detail({
         {short(a.start)} to {short(a.end)} &middot; {a.part} &middot; {a.days}{' '}
         days
       </p>
+      <p className="text-muted">{a.professional}</p>
       <p>{a.reason}</p>
+      <p>
+        <strong>{p.name}</strong> / Stage {p.stage} of {p.total}
+      </p>
+      <ol className="space-y-1 text-muted">
+        {p.labels.map((label, i) => (
+          <li key={i}>
+            Stage {i + 1} / {label} /{' '}
+            {i + 1 < p.stage
+              ? 'Completed'
+              : i + 1 === p.stage
+                ? p.outcome
+                : p.pending
+                  ? 'Upcoming'
+                  : 'Closed'}
+          </li>
+        ))}
+      </ol>
+      {p.pending && <p>Awaiting {p.assigned.join(', ') || 'assignment'}</p>}
       {a.filename && (
         <button
           type="button"
@@ -342,21 +394,59 @@ function Detail({
       )}
       {a.history.map((h) => (
         <div key={h.id} className="border-t border-border pt-2">
-          {h.action} {h.reason}
+          <strong>{h.action}</strong> {h.reason}
+          {h.previous?.length ? (
+            <p>Assigned to {h.previous.join(', ')}</p>
+          ) : null}
+          {h.stage &&
+            h.assigned &&
+            [
+              'Submitted',
+              'Approve stage',
+              'Approve cancellation stage',
+              'Reassign',
+              'Request cancellation',
+            ].includes(h.action) && (
+              <p>
+                Stage {h.stage} / {h.assigned.join(', ') || 'Unassigned'}
+              </p>
+            )}
           <p className="text-xs text-muted">
             {new Date(h.created).toLocaleString()} / {h.actor}
           </p>
         </div>
       ))}
+      <p>Leave status / {a.status}</p>
       {a.cancelling && (
         <p className="text-amber-300">
           Cancellation pending. Leave remains approved.
         </p>
       )}
-      {actions.length > 0 && (
+      {reassign && (
+        <label>
+          Reassign stage
+          <select
+            className="field"
+            value={target}
+            onChange={(e) => pick(e.target.value)}
+          >
+            <option value="">
+              {p.choices.length
+                ? 'Select an approver'
+                : 'No other authorized approvers'}
+            </option>
+            {p.choices.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {(actions.length > 0 || reassign) && (
         <>
           <label>
-            Comment (required for rejection)
+            Comment (required for rejection or reassignment)
             <textarea
               className="field"
               value={reason}
@@ -364,13 +454,22 @@ function Detail({
             />
           </label>
           <div className="flex gap-2">
+            {reassign && (
+              <Button
+                type="button"
+                disabled={!target || !reason.trim()}
+                onClick={() => decide('Reassign')}
+              >
+                Reassign
+              </Button>
+            )}
             {actions.map((action) => (
               <Button
                 type="button"
                 key={action}
                 variant={action === 'Reject' ? 'outline' : 'default'}
                 disabled={action === 'Reject' && !reason.trim()}
-                onClick={() => act(action, reason)}
+                onClick={() => decide(action)}
               >
                 {action}
                 {a.cancelling ? ' cancellation' : ''}
@@ -393,6 +492,7 @@ export function Leave({ mode, initial }: { mode: Mode; initial?: string }) {
   const d = q.data,
     active = d.types.filter((t) => t.active),
     mine = d.employees[0]?.balances.filter((b) => b.type.active) ?? [];
+  const queue = ['inbox', 'history', 'monitor'].includes(mode);
   const tabs = [
     ...(d.manage ? [types, policies, assign] : []),
     ...(d.manage || mode === 'self' ? [balances] : []),
@@ -571,12 +671,13 @@ export function Leave({ mode, initial }: { mode: Mode; initial?: string }) {
           mode={mode}
           a={a}
           today={d.today}
-          act={(action, reason) =>
+          act={(action, reason, target) =>
             send('applications/' + a.id + '/decision', {
               action,
+              target,
               reason,
               cancelling: a.cancelling,
-              version: a.history.length,
+              version: a.version,
             })
           }
         />
@@ -598,7 +699,7 @@ export function Leave({ mode, initial }: { mode: Mode; initial?: string }) {
   const defaultPolicy = policy(d.config?.policyId);
   return (
     <div className="space-y-4">
-      <Tabs active={tab} items={tabs} onChange={open} />
+      {!queue && <Tabs active={tab} items={tabs} onChange={open} />}
       <section className="panel text-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2>{tab}</h2>
@@ -780,26 +881,66 @@ export function Leave({ mode, initial }: { mode: Mode; initial?: string }) {
         ) : (
           <Table
             key={tab}
-            headers={['Employee', 'Type', 'Dates', 'Days', 'Status', 'Action']}
+            headers={[
+              'Employee',
+              'Type',
+              'Dates',
+              'Days',
+              'Status',
+              'Progress',
+              'Action',
+            ]}
             rows={visible.map((a) => {
+              const p = a.progress;
               const status = a.cancelling ? 'Cancellation pending' : a.status;
+              const request = p.request;
+              const stage = p.pending
+                ? p.assigned.join(', ') || 'Unassigned'
+                : p.outcome;
               return {
-                key: a.id,
-                filter: status,
-                search: [a.employee, a.type, a.start, a.end].join(' '),
-                cells: [
+                key: a.id + (a.history[0]?.id ?? ''),
+                filter: queue
+                  ? stage === 'Unassigned'
+                    ? 'Unassigned'
+                    : request + ' / ' + (p.pending ? 'Pending' : stage)
+                  : status,
+                search: [
                   a.employee,
                   a.type,
+                  a.start,
+                  a.end,
+                  a.professional,
+                  stage,
+                  status,
+                  request,
+                ].join(' '),
+                cells: [
+                  a.employee,
+                  queue ? request + ' / ' + a.type : a.type,
                   short(a.start) + ' - ' + short(a.end) + ' / ' + a.part,
                   a.days,
-                  <StatusBadge key="status" status={status} />,
-                  <button key="open" className={link} onClick={() => detail(a)}>
-                    {mode !== 'self' &&
-                    a.review &&
-                    (a.cancelling || a.status === 'Pending')
-                      ? 'Review'
-                      : 'Details'}
-                  </button>,
+                  <StatusBadge
+                    key="status"
+                    status={queue ? p.outcome : status}
+                  />,
+                  !a.redacted && (
+                    <span key="progress">
+                      {p.stage}/{p.total} / {stage}
+                    </span>
+                  ),
+                  !a.redacted && (
+                    <button
+                      key="open"
+                      className={link}
+                      onClick={() => detail(a)}
+                    >
+                      {mode !== 'self' &&
+                      a.review &&
+                      (a.cancelling || a.status === 'Pending')
+                        ? 'Review'
+                        : 'Details'}
+                    </button>
+                  ),
                 ],
               };
             })}

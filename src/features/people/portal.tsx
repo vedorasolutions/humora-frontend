@@ -21,7 +21,8 @@ import {
 } from './shared';
 
 import { CalendarList, Tabs, type Schedule } from './schedule';
-import { Leave, MyBalances } from './leave';
+import { Approvals } from './approvals';
+import { Leave, MyBalances, useLeave } from './leave';
 type Employee = Row & {
   revision: number;
   profile: Fields;
@@ -449,6 +450,7 @@ function Roster({
   );
 }
 export function Team() {
+  const inbox = useLeave('inbox', false);
   const [tab, open] = useState('Overview'),
     [member, select] = useState('');
   const q = useOrganizationData<Schedule & { rows?: Row[] }>(base + '/team');
@@ -473,7 +475,7 @@ export function Team() {
       ) : !rows ? (
         unlinked
       ) : tab === 'Approvals' ? (
-        <Leave mode="team" key="approvals" />
+        <Approvals team />
       ) : tab === 'Team Calendar' ? (
         <Leave mode="team" key="calendar" initial="Leave Calendar" />
       ) : tab === 'Direct reports' ? (
@@ -490,8 +492,9 @@ export function Team() {
         )
       ) : (
         <div className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-4">
             {[
+              ['Pending approvals', inbox.data?.applications.length ?? '-'],
               ['Direct reports', rows.length],
               ['Active', rows.filter((r) => r.status === 'Active').length],
               ['Branches', q.data.calendar.length],
