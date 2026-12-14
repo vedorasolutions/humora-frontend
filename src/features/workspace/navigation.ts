@@ -29,7 +29,7 @@ export function navigation(permissions: string[]) {
   const has = (permission: string) =>
     permissions.includes('tenant.' + permission);
   const people = has('members.read');
-  const overview = people && has('members.read_all');
+  const overview = has('employees.read');
   const admin =
     people ||
     has('members.invite') ||
@@ -91,7 +91,7 @@ export function navigation(permissions: string[]) {
       title: 'Reports',
       icon: ChartColumn,
       visible: overview,
-      description: 'Explore headcount, hiring and leave trends.',
+      description: 'Explore employee, leave, document and approval reports.',
     },
     { href: '/admin', title: 'Administration', icon: Settings, visible: admin },
   ].filter((item) => item.visible);

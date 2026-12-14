@@ -186,9 +186,8 @@ export function PlatformAdminPage() {
               icon: Mail,
             },
             {
-              label: 'Suspended companies',
-              value: companies.data.filter((c) => c.status === 'SUSPENDED')
-                .length,
+              label: 'Inactive companies',
+              value: companies.data.filter((c) => c.status !== 'ACTIVE').length,
               icon: PauseCircle,
             },
           ].map(({ label, value, icon: Icon }) => (

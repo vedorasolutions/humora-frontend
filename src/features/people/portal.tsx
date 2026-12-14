@@ -1,5 +1,7 @@
 'use client';
 import { useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { getSession } from '@/lib/auth-api';
 import { Button } from '@/components/ui/button';
@@ -219,7 +221,12 @@ function Personal({ employee: e }: { employee: Employee }) {
 function DocumentSummary({ open }: { open: () => void }) {
   const q = useOrganizationData<Library>(base + '/documents/mine');
   if (q.error || !q.data) return <Loading error={q.error} retry={q.refetch} />;
-  const { types, rows } = q.data;
+  const { types, rows, today } = q.data;
+  const due = rows.filter(
+    (r) =>
+      r.versions[0]?.expiry &&
+      Date.parse(r.versions[0].expiry) <= Date.parse(today) + 30 * 86400000,
+  );
   const missing = types.filter(
     (t) =>
       t.mandatory &&
@@ -235,6 +242,11 @@ function DocumentSummary({ open }: { open: () => void }) {
         {rows.filter((r) => r.versions[0].status === 'Pending').length} pending
         verification
       </p>
+      {due.length > 0 && (
+        <p className="text-amber-300">
+          {due.length} expired or expiring within 30 days
+        </p>
+      )}
       {missing.length > 0 && (
         <p className="text-amber-300">
           {missing.map((t) => t.name).join(', ')}
@@ -279,8 +291,59 @@ const selfTabs = [
   'My Leaves',
   'Account',
 ];
+function RecentLeave() {
+  const q = useLeave('self', true);
+  if (q.error || !q.data) return <Loading error={q.error} retry={q.refetch} />;
+  return (
+    <section className="panel space-y-3 text-sm">
+      <h2>Recent leave</h2>
+      {!q.data.applications.length && <p>No applications yet.</p>}
+      {q.data.applications.slice(0, 4).map((a) => (
+        <p key={a.id}>
+          {a.type} / {a.start.slice(0, 10)} /{' '}
+          {a.cancelling ? 'Cancellation pending' : a.status} / Stage{' '}
+          {a.progress.stage} of {a.progress.total}
+        </p>
+      ))}
+      <Link href="/app/self-service?tab=leave" className={link}>
+        View my leaves
+      </Link>
+    </section>
+  );
+}
+export function EmployeeOverview() {
+  const router = useRouter();
+  const q = useOrganizationData<Schedule & { employee?: Employee }>(base);
+  if (q.error || !q.data) return <Loading error={q.error} retry={q.refetch} />;
+  if (!q.data.employee) return unlinked;
+  return (
+    <>
+      <Summary row={q.data.employee} self />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <MyBalances />
+        <RecentLeave />
+        <DocumentSummary
+          open={() => {
+            router.push('/app/self-service?tab=documents');
+          }}
+        />
+        <CalendarList data={q.data} upcoming />
+      </div>
+    </>
+  );
+}
 export function SelfService() {
-  const [tab, open] = useState('Overview');
+  const [tab, open] = useState(() => {
+    const view =
+      typeof window === 'undefined'
+        ? null
+        : new URLSearchParams(window.location.search).get('tab');
+    return view === 'documents'
+      ? 'My Documents'
+      : view === 'leave'
+        ? 'My Leaves'
+        : 'Overview';
+  });
   const q = useOrganizationData<Schedule & { employee?: Employee }>(base);
   const e = q.data?.employee;
   return (
@@ -317,6 +380,7 @@ export function SelfService() {
                 </div>
                 <div className="grid gap-4 lg:grid-cols-2">
                   <MyBalances />
+                  <RecentLeave />
                   <DocumentSummary open={() => open('My Documents')} />
                   <CalendarList data={q.data} upcoming />
                 </div>
@@ -451,6 +515,19 @@ function Roster({
 }
 export function Team() {
   const inbox = useLeave('inbox', false);
+  const team = useLeave('team', false).data;
+  const away = team
+    ? new Set(
+        team.applications
+          .filter(
+            (a) =>
+              a.status === 'Approved' &&
+              a.start <= team.today &&
+              a.end >= team.today,
+          )
+          .map((a) => a.employee),
+      ).size
+    : '-';
   const [tab, open] = useState('Overview'),
     [member, select] = useState('');
   const q = useOrganizationData<Schedule & { rows?: Row[] }>(base + '/team');
@@ -497,7 +574,7 @@ export function Team() {
               ['Pending approvals', inbox.data?.applications.length ?? '-'],
               ['Direct reports', rows.length],
               ['Active', rows.filter((r) => r.status === 'Active').length],
-              ['Branches', q.data.calendar.length],
+              ['On leave', away],
             ].map(([k, v]) => (
               <section className="panel" key={k}>
                 <h2>{k}</h2>

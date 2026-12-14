@@ -330,6 +330,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </p>
           ) : (
             <WorkspaceContext.Provider value={context.data}>
+              {path !== '/app' && (
+                <nav
+                  aria-label="Breadcrumb"
+                  className="mb-3 flex items-center gap-2 text-xs text-muted"
+                >
+                  <Link href="/app" className="hover:text-accent">
+                    Dashboard
+                  </Link>
+                  <span aria-hidden="true">/</span>
+                  <span aria-current="page">{current.title}</span>
+                </nav>
+              )}
               <div key={auth.session.id}>{children}</div>
             </WorkspaceContext.Provider>
           )}

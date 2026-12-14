@@ -53,7 +53,10 @@ export function CalendarList({
       )}
       {data.calendar.map(({ branch, days, holidays }) => {
         const rows = upcoming
-          ? holidays.filter((h) => h.date >= data.today).slice(0, 3)
+          ? holidays
+              .filter((h) => h.date >= data.today)
+              .sort((a, b) => a.date.localeCompare(b.date))
+              .slice(0, 3)
           : holidays;
         return (
           <div key={branch.id}>

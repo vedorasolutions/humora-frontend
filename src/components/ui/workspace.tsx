@@ -25,7 +25,9 @@ export function StatusBadge({ status }: { status: string }) {
     <span
       className={
         'rounded-full px-2.5 py-1 text-xs font-medium capitalize ' +
-        (status === 'ACTIVE'
+        (['ACTIVE', 'VERIFIED', 'APPROVED', 'COMPLETED'].includes(
+          status.toUpperCase(),
+        )
           ? 'bg-emerald-400/10 text-emerald-300'
           : 'bg-amber-400/10 text-amber-300')
       }
