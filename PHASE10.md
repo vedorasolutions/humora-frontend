@@ -2,7 +2,7 @@
 
 ## Local setup
 
-From frontend use Node 24 and pnpm 10. If .env.local is absent, copy .env.example to .env.local. Keep NEXT_PUBLIC_API_URL set to http://localhost:4000/api/v1 for the local API. Run `pnpm install --frozen-lockfile` and `pnpm dev`. Open http://localhost:3000/login. For a production bundle run `pnpm lint`, `pnpm typecheck`, `pnpm build`, then `pnpm start`. The public API URL is compiled into the bundle. Keep credentials and storage configuration in the backend.
+From frontend use Node 24 and pnpm 10. In ../backend/.env keep NEXT_PUBLIC_API_URL set to http://localhost:4000/api/v1 for the local API. Run `pnpm install --frozen-lockfile` and `pnpm dev`. Open http://localhost:3000/login. For a production bundle run `pnpm lint`, `pnpm typecheck`, `pnpm build`, then `pnpm start`. The public API URL is compiled into the bundle. Keep credentials and storage configuration in the backend.
 
 Start the backend as described in its PHASE10.md. Prepare the optional plus-address demo before rehearsal. Ensure SMTP works on a controlled mailbox. Use one browser profile per identity. The default fictional addresses are deliberately undeliverable. The instructions below describe manual checks still to run.
 
