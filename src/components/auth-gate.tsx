@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
+import { selected, exitCompany } from '@/lib/company';
 import { getSession } from '@/lib/auth-api';
 
 export function AuthGate({
@@ -20,7 +21,19 @@ export function AuthGate({
     retry: false,
   });
 
+  const managing =
+    scope === 'TENANT' &&
+    selected &&
+    session.data?.session.scope === 'PLATFORM' &&
+    selected.session === session.data.session.id;
   useEffect(() => {
+    if (selected && session.isSuccess && !managing) {
+      exitCompany(
+        session.data?.session.scope === 'PLATFORM' ? '/platform' : '/login',
+      );
+      return;
+    }
+    if (managing) return;
     if (session.isSuccess && !session.data) {
       router.replace(scope === 'PLATFORM' ? '/login?scope=platform' : '/login');
     } else if (session.isSuccess && session.data?.session.scope !== scope) {
@@ -28,12 +41,13 @@ export function AuthGate({
         session.data?.session.scope === 'PLATFORM' ? '/platform' : '/app',
       );
     }
-  }, [router, scope, session.data, session.isSuccess]);
+  }, [managing, router, scope, session.data, session.isSuccess]);
 
   if (
     session.isPending ||
     (session.isSuccess &&
-      (!session.data || session.data.session.scope !== scope))
+      (!session.data ||
+        (selected ? !managing : session.data.session.scope !== scope)))
   ) {
     return (
       <main className="mx-auto flex min-h-screen max-w-5xl items-center px-6">

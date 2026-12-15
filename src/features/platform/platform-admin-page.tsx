@@ -8,6 +8,8 @@ import { StatusBadge, useList, ConfirmButton } from '@/components/ui/workspace';
 import { Button } from '@/components/ui/button';
 import { ApiError, apiRequest } from '@/lib/api-client';
 
+import { enterCompany } from '@/lib/company';
+import type { AuthSession } from '@/lib/auth-api';
 interface Company {
   id: string;
   slug: string;
@@ -329,6 +331,19 @@ export function PlatformAdminPage() {
                     )}
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        const auth = queryClient.getQueryData<AuthSession>([
+                          'auth',
+                          'session',
+                        ]);
+                        if (auth?.session.scope === 'PLATFORM')
+                          enterCompany(company.id, auth.session.id);
+                      }}
+                    >
+                      Manage Company
+                    </Button>
                     {!company.pendingInvitationId &&
                       company.status === 'ACTIVE' &&
                       (!company.adminMembershipStatus ||

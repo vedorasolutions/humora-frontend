@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiRequest, API_BASE_URL } from '@/lib/api-client';
+import { companyHeaders } from '@/lib/company';
 import { message } from '../organization/shared';
 export function useSave() {
   const client = useQueryClient();
@@ -35,6 +36,7 @@ export function useSave() {
 }
 export async function binary(path: string) {
   const response = await fetch(API_BASE_URL + path, {
+    headers: companyHeaders(),
     credentials: 'include',
     cache: 'no-store',
   });

@@ -21,6 +21,7 @@ import {
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { getSession, signOut } from '@/lib/auth-api';
+import { selected, exitCompany } from '@/lib/company';
 import { apiRequest } from '@/lib/api-client';
 import { WorkspaceContext, type Workspace, navigation } from './navigation';
 
@@ -32,7 +33,8 @@ export function useLogout() {
     onSuccess: () => {
       client.setQueryData(['auth', 'session'], null);
       client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' });
-      router.replace('/login');
+      if (selected) exitCompany('/login');
+      else router.replace('/login');
     },
     onError: () => toast.error('Unable to sign out. Try again.'),
   });
@@ -45,11 +47,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
     queryKey: ['auth', 'session'],
     queryFn: getSession,
   });
-  const platform = auth?.session.scope === 'PLATFORM';
+  const platform = !selected && auth?.session.scope === 'PLATFORM';
   const [search, setSearch] = useState('');
   const [hash, setHash] = useState('');
   const context = useQuery({
-    queryKey: ['workspace', auth?.session.id],
+    queryKey: ['workspace', auth?.session.id, selected?.company],
     queryFn: () => apiRequest<Workspace>('/tenant-admin/context'),
     enabled: !!auth && !platform,
     refetchOnWindowFocus: true,
@@ -179,6 +181,28 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </dialog>
       <div className="min-w-0 flex-1">
         <header className="flex min-h-19 flex-wrap items-center gap-3 border-b border-border px-4 py-3 sm:px-7">
+          {selected && (
+            <div className="flex w-full flex-wrap items-center gap-3 text-sm">
+              <span className="rounded-lg bg-accent/10 px-3 py-2 font-semibold text-accent">
+                Super Admin Mode
+              </span>
+              <strong>{company}</strong>
+              {context.data?.companyStatus &&
+                context.data.companyStatus !== 'ACTIVE' && (
+                  <span>{context.data.companyStatus} ? Admin access only</span>
+                )}
+              <Button
+                className="ml-auto"
+                variant="outline"
+                onClick={() => exitCompany('/platform#companies')}
+              >
+                Switch Company
+              </Button>
+              <Button variant="outline" onClick={() => exitCompany()}>
+                Exit Company
+              </Button>
+            </div>
+          )}
           <button
             className="min-[960px]:hidden"
             aria-label="Open navigation"

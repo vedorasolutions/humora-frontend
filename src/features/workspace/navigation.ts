@@ -14,6 +14,7 @@ import { createContext, useContext } from 'react';
 
 export interface Workspace {
   companyName: string;
+  companyStatus?: string;
   permissions: string[];
 }
 export const WorkspaceContext = createContext<Workspace>({

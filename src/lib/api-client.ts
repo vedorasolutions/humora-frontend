@@ -1,3 +1,4 @@
+import { companyHeaders } from './company';
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1';
 
@@ -19,6 +20,10 @@ export async function apiRequest<T>(
   let response: Response;
   try {
     const headers = new Headers(init.headers);
+    if (!path.startsWith('/auth/') && !path.startsWith('/platform-admin/')) {
+      for (const [name, value] of Object.entries(companyHeaders()))
+        headers.set(name, value);
+    }
     headers.set('Accept', 'application/json');
     if (
       init.body &&
