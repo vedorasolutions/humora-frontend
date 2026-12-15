@@ -35,10 +35,14 @@ export function AuthGate({
     }
     if (managing) return;
     if (session.isSuccess && !session.data) {
-      router.replace(scope === 'PLATFORM' ? '/login?scope=platform' : '/login');
+      router.replace('/login');
     } else if (session.isSuccess && session.data?.session.scope !== scope) {
       router.replace(
-        session.data?.session.scope === 'PLATFORM' ? '/platform' : '/app',
+        session.data?.session.scope === 'PLATFORM'
+          ? '/platform'
+          : session.data?.session.scope === 'TENANT'
+            ? '/app'
+            : '/login',
       );
     }
   }, [managing, router, scope, session.data, session.isSuccess]);
@@ -67,10 +71,7 @@ export function AuthGate({
         <p className="mt-2 text-sm text-muted">
           Check that the backend is available, then sign in again.
         </p>
-        <Link
-          className="mt-4 text-sm text-accent underline"
-          href={scope === 'PLATFORM' ? '/login?scope=platform' : '/login'}
-        >
+        <Link className="mt-4 text-sm text-accent underline" href="/login">
           Go to sign in
         </Link>
       </main>

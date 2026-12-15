@@ -7,10 +7,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/lib/api-client';
 import {
   getSession,
+  getTenantSelectionOptions,
   requestEmailOtp,
-  requestPlatformEmailOtp,
+  selectTenantForSession,
   signInWithEmailOtp,
-  signInWithPlatformEmailOtp,
+  type TenantSelectionOption,
 } from '@/lib/auth-api';
 import { Button } from '@/components/ui/button';
 
@@ -18,13 +19,12 @@ export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
-  const [authScope, setAuthScope] = useState<'TENANT' | 'PLATFORM'>(() =>
-    searchParams.get('scope') === 'platform' ? 'PLATFORM' : 'TENANT',
-  );
-  const [tenantSlugOverride, setTenantSlugOverride] = useState<string>();
-  const tenantSlug = tenantSlugOverride ?? searchParams.get('tenantSlug') ?? '';
+  const tenantSlug = searchParams.get('tenantSlug') ?? '';
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
+  const [tenantOptions, setTenantOptions] = useState<TenantSelectionOption[]>(
+    [],
+  );
   const [invitationToken] = useState(() =>
     typeof window === 'undefined'
       ? ''
@@ -36,14 +36,6 @@ export function LoginForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-
-  function changeAuthScope(scope: 'TENANT' | 'PLATFORM') {
-    setAuthScope(scope);
-    setOtp('');
-    setOtpRequested(false);
-    setMessage('');
-    setError('');
-  }
 
   useEffect(() => {
     if (invitationToken) {
@@ -69,12 +61,27 @@ export function LoginForm() {
           );
           return;
         }
+        if (session.session.scope !== 'TENANT_SELECTION') {
+          return;
+        }
+        const options = await getTenantSelectionOptions();
+        if (!active) {
+          return;
+        }
+        setEmail(session.user.email);
+        setOtpRequested(true);
+        setTenantOptions(options);
+        setMessage(
+          options.length > 0
+            ? 'Choose a company to continue.'
+            : 'No active company memberships are available. Request a new sign-in code.',
+        );
       } catch (restoreError) {
         if (active) {
           setError(
             restoreError instanceof ApiError
               ? restoreError.message
-              : 'Unable to restore your session. Try again.',
+              : 'Unable to restore your company selection. Try again.',
           );
         }
       }
@@ -90,15 +97,11 @@ export function LoginForm() {
     setError('');
     setMessage('');
     try {
-      if (authScope === 'PLATFORM') {
-        await requestPlatformEmailOtp(email.trim());
-      } else {
-        await requestEmailOtp(
-          email.trim(),
-          tenantSlug.trim(),
-          invitationToken || undefined,
-        );
-      }
+      await requestEmailOtp(
+        email.trim(),
+        tenantSlug || undefined,
+        invitationToken || undefined,
+      );
       setOtpRequested(true);
       setMessage(
         'If your details are eligible, a one-time code has been sent to your email.',
@@ -120,33 +123,68 @@ export function LoginForm() {
       await sendOtp();
       return;
     }
+    if (tenantOptions.length > 0) {
+      return;
+    }
 
     setIsSubmitting(true);
     setError('');
     try {
-      if (authScope === 'PLATFORM') {
-        await signInWithPlatformEmailOtp(email.trim(), otp.trim());
-      } else {
-        await signInWithEmailOtp(
-          email.trim(),
-          otp.trim(),
-          tenantSlug.trim(),
-          invitationToken || undefined,
-        );
-      }
+      await signInWithEmailOtp(
+        email.trim(),
+        otp.trim(),
+        tenantSlug || undefined,
+        invitationToken || undefined,
+      );
       const session = await getSession();
       if (!session) {
         throw new Error('The sign-in session could not be verified.');
       }
-      queryClient.setQueryData(['auth', 'session'], session);
-      router.replace(
-        session.session.scope === 'PLATFORM' ? '/platform' : '/app',
-      );
+      if (session.session.scope === 'TENANT_SELECTION') {
+        const options = await getTenantSelectionOptions();
+        setTenantOptions(options);
+        setMessage(
+          options.length > 0
+            ? 'Choose a company to continue.'
+            : 'No active company memberships are available. Request a new sign-in code.',
+        );
+        return;
+      }
+      if (session.session.scope === 'PLATFORM') {
+        queryClient.setQueryData(['auth', 'session'], session);
+        router.replace('/platform');
+      } else if (session.session.scope === 'TENANT') {
+        queryClient.setQueryData(['auth', 'session'], session);
+        router.replace('/app');
+      } else {
+        throw new Error('The sign-in session has an unexpected scope.');
+      }
     } catch (signInError) {
       setError(
         signInError instanceof ApiError
           ? signInError.message
           : 'Unable to verify the code. Request a new code and try again.',
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function chooseTenant(tenantId: string) {
+    setIsSubmitting(true);
+    setError('');
+    try {
+      await selectTenantForSession(tenantId);
+      const selected = await getSession();
+      if (selected?.session.scope !== 'TENANT')
+        throw new Error('Unable to verify the selected membership.');
+      queryClient.setQueryData(['auth', 'session'], selected);
+      router.replace('/app');
+    } catch (selectionError) {
+      setError(
+        selectionError instanceof ApiError
+          ? selectionError.message
+          : 'Unable to select the company. Try again.',
       );
     } finally {
       setIsSubmitting(false);
@@ -173,47 +211,7 @@ export function LoginForm() {
           Sign in with a one-time email code. No password is required.
         </p>
 
-        <div
-          aria-label="Account type"
-          className="mt-5 grid grid-cols-2 gap-2"
-          role="group"
-        >
-          <button
-            aria-pressed={authScope === 'TENANT'}
-            className="rounded-lg border border-border px-3 py-2 text-sm text-foreground aria-pressed:bg-accent/10 aria-pressed:border-accent aria-pressed:text-accent"
-            disabled={isSubmitting || otpRequested}
-            onClick={() => changeAuthScope('TENANT')}
-            type="button"
-          >
-            Company member
-          </button>
-          <button
-            aria-pressed={authScope === 'PLATFORM'}
-            className="rounded-lg border border-border px-3 py-2 text-sm text-foreground aria-pressed:bg-accent/10 aria-pressed:border-accent aria-pressed:text-accent"
-            disabled={isSubmitting || otpRequested}
-            onClick={() => changeAuthScope('PLATFORM')}
-            type="button"
-          >
-            Platform admin
-          </button>
-        </div>
-
         <form className="mt-6 space-y-4" onSubmit={submit}>
-          {authScope === 'TENANT' && (
-            <label className="block space-y-2 text-sm font-medium text-foreground">
-              Tenant slug
-              <input
-                autoComplete="organization"
-                className="w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-foreground outline-none transition focus:border-accent"
-                disabled={isSubmitting || otpRequested}
-                onChange={(event) => setTenantSlugOverride(event.target.value)}
-                pattern="[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
-                required
-                value={tenantSlug}
-              />
-            </label>
-          )}
-
           <label className="block space-y-2 text-sm font-medium text-foreground">
             Work email
             <input
@@ -227,7 +225,7 @@ export function LoginForm() {
             />
           </label>
 
-          {otpRequested && (
+          {otpRequested && tenantOptions.length === 0 && (
             <label className="block space-y-2 text-sm font-medium text-foreground">
               One-time code
               <input
@@ -245,6 +243,26 @@ export function LoginForm() {
             </label>
           )}
 
+          {tenantOptions.length > 0 && (
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium text-foreground">
+                Choose a company to continue
+              </legend>
+              {tenantOptions.map((option) => (
+                <Button
+                  className="w-full justify-start"
+                  disabled={isSubmitting}
+                  key={option.id}
+                  onClick={() => void chooseTenant(option.id)}
+                  type="button"
+                  variant="outline"
+                >
+                  {option.name}
+                </Button>
+              ))}
+            </fieldset>
+          )}
+
           {error && (
             <p className="text-sm text-rose-300" role="alert">
               {error}
@@ -256,15 +274,17 @@ export function LoginForm() {
             </p>
           )}
 
-          <Button className="w-full justify-center" disabled={isSubmitting}>
-            {isSubmitting
-              ? 'Please wait…'
-              : otpRequested
-                ? 'Verify and sign in'
-                : 'Send one-time code'}
-          </Button>
+          {tenantOptions.length === 0 && (
+            <Button className="w-full justify-center" disabled={isSubmitting}>
+              {isSubmitting
+                ? 'Please wait…'
+                : otpRequested
+                  ? 'Verify and sign in'
+                  : 'Send one-time code'}
+            </Button>
+          )}
 
-          {otpRequested && (
+          {otpRequested && tenantOptions.length === 0 && (
             <button
               className="w-full text-center text-sm text-accent underline underline-offset-4 disabled:opacity-60"
               disabled={isSubmitting}

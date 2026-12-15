@@ -21,11 +21,12 @@ pnpm dev
 ```
 
 The application is available at <http://localhost:3000>. At
-<http://localhost:3000/login>, choose **Company member** and enter the tenant
-slug and work email, or choose **Platform admin** to sign in as the seeded
-Platform Super Admin. Both use a one-time email code sent through the backend's
-configured SMTP service. Invitation links prefill the tenant and carry the
-one-time token in the URL fragment.
+<http://localhost:3000/login>, enter a work email. The backend determines
+whether the verified address belongs to a tenant member or the separately
+seeded Platform Super Admin. If it belongs to multiple active companies, the
+company member chooses one after verifying the email code. Invitation links
+carry tenant context and a one-time token without asking the invited user for
+a tenant slug.
 Configure `NEXT_PUBLIC_API_URL` in `../backend/.env` before starting or building the frontend.
 The backend must allow this frontend origin and be available at that API URL.
 

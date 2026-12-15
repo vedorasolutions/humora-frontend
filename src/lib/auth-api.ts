@@ -3,7 +3,7 @@ import { apiRequest } from '@/lib/api-client';
 export interface AuthSession {
   session: {
     id: string;
-    scope: 'TENANT' | 'PLATFORM';
+    scope: 'TENANT' | 'PLATFORM' | 'TENANT_SELECTION';
     tenantId: string | null;
     membershipId: string | null;
     expiresAt: string;
@@ -16,29 +16,31 @@ export interface AuthSession {
   };
 }
 
+export interface TenantSelectionOption {
+  id: string;
+  slug: string;
+  name: string;
+}
+
 export async function getSession(): Promise<AuthSession | null> {
   return apiRequest<AuthSession | null>('/auth/get-session');
 }
 
 export async function requestEmailOtp(
   email: string,
-  tenantSlug: string,
+  tenantSlug?: string,
   invitationToken?: string,
 ): Promise<void> {
+  const headers: Record<string, string> = {};
+  if (tenantSlug) {
+    headers['x-humora-tenant'] = tenantSlug;
+  }
+  if (invitationToken) {
+    headers['x-humora-invitation'] = invitationToken;
+  }
   await apiRequest('/auth/email-otp/send-verification-otp', {
     method: 'POST',
-    headers: {
-      'x-humora-tenant': tenantSlug,
-      ...(invitationToken ? { 'x-humora-invitation': invitationToken } : {}),
-    },
-    body: JSON.stringify({ email, type: 'sign-in' }),
-  });
-}
-
-export async function requestPlatformEmailOtp(email: string): Promise<void> {
-  await apiRequest('/auth/email-otp/send-verification-otp', {
-    method: 'POST',
-    headers: { 'x-humora-auth-scope': 'platform' },
+    headers,
     body: JSON.stringify({ email, type: 'sign-in' }),
   });
 }
@@ -46,27 +48,32 @@ export async function requestPlatformEmailOtp(email: string): Promise<void> {
 export async function signInWithEmailOtp(
   email: string,
   otp: string,
-  tenantSlug: string,
+  tenantSlug?: string,
   invitationToken?: string,
 ): Promise<void> {
+  const body: Record<string, string> = { email, otp };
+  if (tenantSlug) {
+    body.tenantSlug = tenantSlug;
+  }
+  if (invitationToken) {
+    body.invitationToken = invitationToken;
+  }
   await apiRequest('/auth/sign-in/email-otp', {
     method: 'POST',
-    body: JSON.stringify({
-      email,
-      otp,
-      tenantSlug,
-      ...(invitationToken ? { invitationToken } : {}),
-    }),
+    body: JSON.stringify(body),
   });
 }
 
-export async function signInWithPlatformEmailOtp(
-  email: string,
-  otp: string,
-): Promise<void> {
-  await apiRequest('/auth/sign-in/email-otp', {
+export async function getTenantSelectionOptions(): Promise<
+  TenantSelectionOption[]
+> {
+  return apiRequest<TenantSelectionOption[]>('/auth/tenant-selection/options');
+}
+
+export async function selectTenantForSession(tenantId: string): Promise<void> {
+  await apiRequest('/auth/tenant-selection', {
     method: 'POST',
-    body: JSON.stringify({ email, otp, authScope: 'platform' }),
+    body: JSON.stringify({ tenantId }),
   });
 }
 
