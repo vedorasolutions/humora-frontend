@@ -49,7 +49,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
   });
   const platform = !selected && auth?.session.scope === 'PLATFORM';
   const [search, setSearch] = useState('');
-  const [hash, setHash] = useState('');
   const context = useQuery({
     queryKey: ['workspace', auth?.session.id, selected?.company],
     queryFn: () => apiRequest<Workspace>('/tenant-admin/context'),
@@ -61,8 +60,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const items = platform
     ? [
         { title: 'Dashboard', href: '/platform', icon: LayoutDashboard },
-        { title: 'Companies', href: '/platform#companies', icon: Building2 },
-        { title: 'Create company', href: '/platform#create', icon: Plus },
+        { title: 'Companies', href: '/platform/companies', icon: Building2 },
+        {
+          title: 'Create company',
+          href: '/platform/companies/new',
+          icon: Plus,
+        },
       ]
     : context.data && !context.isError
       ? navigation(context.data.permissions)
@@ -95,14 +98,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
               key={href}
               title={title}
               aria-label={title}
-              aria-current={
-                (platform ? path + hash : path) === href ? 'page' : undefined
-              }
+              aria-current={path === href ? 'page' : undefined}
               href={href}
-              onClick={() => {
-                drawer.current?.close();
-                setHash(href.slice(path.length));
-              }}
+              onClick={() => drawer.current?.close()}
               className={'nav-link ' + (compact ? 'justify-center' : '')}
             >
               <Icon size={18} />
@@ -194,7 +192,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <Button
                 className="ml-auto"
                 variant="outline"
-                onClick={() => exitCompany('/platform#companies')}
+                onClick={() => exitCompany('/platform/companies')}
               >
                 Switch Company
               </Button>
@@ -265,7 +263,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   href={i.href}
                   onClick={(e) => {
                     e.currentTarget.closest('details')?.removeAttribute('open');
-                    setHash(i.href.slice(path.length));
                     setSearch('');
                   }}
                 >
@@ -306,7 +303,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
                       e.currentTarget
                         .closest('details')
                         ?.removeAttribute('open');
-                      setHash(i.href.slice(path.length));
                     }}
                   >
                     <i.icon size={15} />
