@@ -153,7 +153,7 @@ export function Rules({ types, rules }: { types: Type[]; rules: Rule[] }) {
           {rows.length > 1 && (
             <button
               type="button"
-              className="text-left text-rose-300"
+              className="text-left text-rose-700 dark:text-rose-300"
               onClick={() => set(rows.filter((x) => x !== r))}
             >
               Remove rule

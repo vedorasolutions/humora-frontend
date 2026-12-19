@@ -31,7 +31,7 @@ export function Bars({
           <span className="break-words">{r[label]}</span>
           <span className="h-2 rounded bg-surface-raised">
             <span
-              className="block h-full rounded bg-linear-to-r from-sky-500 to-cyan-300"
+              className="block h-full rounded chart-fill"
               style={{ width: (100 * Number(r[metric])) / max + '%' }}
             />
           </span>

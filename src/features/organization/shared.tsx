@@ -72,7 +72,7 @@ export function Loading({
   retry: () => void;
 }) {
   return error ? (
-    <div role="alert" className="panel text-sm text-rose-300">
+    <div role="alert" className="panel text-sm text-rose-700 dark:text-rose-300">
       {message(error)}{' '}
       <Button variant="outline" onClick={retry}>
         Retry
@@ -134,7 +134,7 @@ export function Editor({
           {children}
         </fieldset>
         {error && (
-          <p className="mt-4 text-sm text-rose-300" role="alert">
+          <p className="mt-4 text-sm text-rose-700 dark:text-rose-300" role="alert">
             {message(error)}
           </p>
         )}

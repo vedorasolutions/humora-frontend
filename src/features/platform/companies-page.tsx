@@ -11,6 +11,8 @@ import { enterCompany } from '@/lib/company';
 import type { AuthSession } from '@/lib/auth-api';
 import { companiesQuery, errorMessage } from './companies-api';
 
+const development = process.env.NODE_ENV === 'development';
+
 interface InviteTenantAdminInput {
   adminName: string;
   adminEmail: string;
@@ -36,7 +38,7 @@ function InviteTenantAdminForm({
   return (
     <details className="text-sm">
       <summary className="cursor-pointer text-accent">
-        Invite Tenant Admin
+        {development ? 'Approve Tenant Admin' : 'Invite Tenant Admin'}
       </summary>
       <form className="mt-3 grid gap-3" onSubmit={submit}>
         <label className="space-y-1 text-foreground">
@@ -61,7 +63,11 @@ function InviteTenantAdminForm({
           />
         </label>
         <Button disabled={isPending} type="submit">
-          {isPending ? 'Sending…' : 'Send invitation'}
+          {isPending
+            ? 'Saving…'
+            : development
+              ? 'Approve admin'
+              : 'Send invitation'}
         </Button>
       </form>
     </details>
@@ -73,15 +79,22 @@ export function CompaniesPage() {
   const companies = useQuery(companiesQuery);
   const inviteTenantAdmin = useMutation({
     mutationFn: (input: InviteTenantAdminInput & { tenantId: string }) =>
-      apiRequest(`/platform-admin/companies/${input.tenantId}/invitations`, {
-        method: 'POST',
-        body: JSON.stringify({
-          adminName: input.adminName,
-          adminEmail: input.adminEmail,
-        }),
-      }),
-    onSuccess: async () => {
-      toast.success('Tenant Admin invitation sent.');
+      apiRequest<{ adminApproved: boolean }>(
+        `/platform-admin/companies/${input.tenantId}/invitations`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            adminName: input.adminName,
+            adminEmail: input.adminEmail,
+          }),
+        },
+      ),
+    onSuccess: async ({ adminApproved }) => {
+      toast.success(
+        adminApproved
+          ? 'Tenant Admin approved.'
+          : 'Tenant Admin invitation sent.',
+      );
       await queryClient.invalidateQueries({
         queryKey: companiesQuery.queryKey,
       });
@@ -105,10 +118,18 @@ export function CompaniesPage() {
   });
   const resendInvitation = useMutation({
     mutationFn: (tenantId: string) =>
-      apiRequest(`/platform-admin/companies/${tenantId}/resend-invitation`, {
-        method: 'POST',
-      }),
-    onSuccess: () => toast.success('Replacement invitation sent.'),
+      apiRequest<{ adminApproved: boolean }>(
+        `/platform-admin/companies/${tenantId}/resend-invitation`,
+        {
+          method: 'POST',
+        },
+      ),
+    onSuccess: ({ adminApproved }) =>
+      toast.success(
+        adminApproved
+          ? 'Tenant Admin approved.'
+          : 'Replacement invitation sent.',
+      ),
     onError: (error) => toast.error(errorMessage(error)),
     onSettled: () =>
       queryClient.invalidateQueries({
@@ -126,7 +147,9 @@ export function CompaniesPage() {
           <div>
             <h1 className="text-xl font-semibold text-foreground">Companies</h1>
             <p className="mt-1 text-sm text-muted">
-              Manage activation and resend outstanding invitations.
+              {development
+                ? 'Manage company activation and approve pending Tenant Admins.'
+                : 'Manage activation and resend outstanding invitations.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -145,7 +168,10 @@ export function CompaniesPage() {
           </p>
         )}
         {companies.isError && (
-          <p className="mt-6 text-sm text-rose-300" role="alert">
+          <p
+            className="mt-6 text-sm text-rose-700 dark:text-rose-300"
+            role="alert"
+          >
             {errorMessage(companies.error)}
           </p>
         )}
@@ -223,7 +249,9 @@ export function CompaniesPage() {
                         onClick={() => resendInvitation.mutate(company.id)}
                         variant="outline"
                       >
-                        Resend invitation
+                        {development
+                          ? 'Approve Tenant Admin'
+                          : 'Resend invitation'}
                       </Button>
                     )}
                     <ConfirmButton

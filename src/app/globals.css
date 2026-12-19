@@ -1,19 +1,57 @@
 @import 'tailwindcss';
 
-:root {
+@custom-variant dark (&:where(:root:not([data-theme='light']), :root:not([data-theme='light']) *));
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --background: #f8f9fc;
+  --foreground: #26233a;
+  --surface: #ffffff;
+  --surface-raised: #f1f3f8;
+  --border: #dce1eb;
+  --muted: #59566e;
+  --accent: #356c83;
+  --secondary: #ad2879;
+  --sidebar: #ffffff;
+  --nav-text: #48445e;
+  --body-glow-pink: #f5cce517;
+  --body-glow-blue: #b9e4f522;
+  --heading-gradient: linear-gradient(100deg, #087895, #6351ad 60%, #ad2879);
+  --panel-shadow: #29234612;
+  --selection: #efd2e7;
+  --row-hover: #f1f3f8;
+  --button-gradient: linear-gradient(110deg, #c9e9fa, #dbe3fd 55%, #f3d8ed);
+  --button-text: #293449;
+  --destructive: #be123c;
+}
+
+:root:not([data-theme='light']) {
   color-scheme: dark;
-  --background: #090f1c;
-  --foreground: #edf3fd;
-  --surface: #141e30;
-  --surface-raised: #1c293d;
-  --border: #27364c;
-  --muted: #9caec6;
-  --accent: #31deed;
+  --background: #080710;
+  --foreground: #f3f1ff;
+  --surface: #11101e;
+  --surface-raised: #1b192d;
+  --border: #302a44;
+  --muted: #aaa5be;
+  --accent: #65c8ef;
+  --secondary: #ff4bb5;
+  --sidebar: #0c0b15;
+  --nav-text: #c8c3da;
+  --body-glow-pink: #38102c55;
+  --body-glow-blue: #10344c55;
+  --heading-gradient: linear-gradient(100deg, #83e2ff, #c1a9ff 60%, #ff66bc);
+  --panel-shadow: #0003;
+  --selection: #702550;
+  --row-hover: #211c34;
+  --button-gradient: linear-gradient(110deg, #2576a0, #415b9a 55%, #865080);
+  --button-text: #f3f1ff;
+  --destructive: #fda4af;
 }
 
 @theme inline {
-  --color-primary: #27cce8;
-  --color-sidebar: #121c2e;
+  --color-primary: var(--accent);
+  --color-secondary: var(--secondary);
+  --color-sidebar: var(--sidebar);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -21,6 +59,10 @@
   --color-surface-raised: var(--surface-raised);
   --color-border: var(--border);
   --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted);
+  --color-card: var(--surface);
+  --color-primary-foreground: var(--button-text);
+  --color-destructive: var(--destructive);
   --color-accent: var(--accent);
 }
 
@@ -30,28 +72,35 @@
 
 body {
   min-height: 100vh;
-  background: var(--background);
+  background:
+    radial-gradient(ellipse at 85% 0%, var(--body-glow-pink), transparent 40%),
+    radial-gradient(ellipse at 15% 5%, var(--body-glow-blue), transparent 45%),
+    var(--background);
+  background-attachment: fixed;
   color: var(--foreground);
   font-family: 'Segoe UI', system-ui, sans-serif;
 }
 
 ::selection {
-  background: #155575;
-  color: #edf3fd;
+  background: var(--selection);
+  color: var(--foreground);
 }
 @layer base {
+  *, ::before, ::after, ::backdrop {
+    border-color: var(--border);
+  }
   button:enabled,
   summary {
     cursor: pointer;
   }
   :focus-visible {
-    outline: 2px solid #27cce8;
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
   input,
   select {
     min-width: 0;
-    accent-color: #27cce8;
+    accent-color: var(--accent);
   }
   main {
     overflow-wrap: anywhere;
@@ -65,7 +114,7 @@ body {
     background: var(--surface-raised);
   }
   table tr:hover {
-    background: #17253a;
+    background: var(--row-hover);
   }
   td,
   th {
@@ -75,7 +124,7 @@ body {
     background: var(--surface);
   }
   section.bg-surface {
-    box-shadow: 0 2px 5px #edf3fd04;
+    box-shadow: 0 8px 28px var(--panel-shadow);
   }
 }
 @layer components {
@@ -89,19 +138,99 @@ body {
     @apply grid size-7 place-items-center rounded-md bg-accent/10 text-accent;
   }
   .nav-link {
-    @apply relative flex items-center gap-3 rounded-md px-3 py-2.5 text-[13px] font-medium text-[#c5d1e4] hover:bg-surface-raised;
+    @apply relative flex items-center gap-3 rounded-md px-3 py-2.5 text-[13px] font-medium text-[color:var(--nav-text)] hover:bg-surface-raised;
   }
   .nav-link[aria-current='page'] {
     @apply bg-accent/10 text-accent;
+    background: linear-gradient(90deg, #65d9ff17, #ff4bb50a);
   }
   .nav-link[aria-current='page']::before {
     content: '';
     @apply absolute -left-3 h-full w-1 rounded-r bg-accent;
+    box-shadow: 0 0 12px #65d9ff66;
   }
   .popover {
     @apply absolute z-30 rounded-lg border border-border bg-surface-raised p-2 text-sm shadow-xl;
   }
   .chart-key {
     @apply inline-block size-2 rounded-full;
+  }
+}
+
+@layer components {
+  .panel {
+    background-image: linear-gradient(
+      135deg,
+      #65d9ff06,
+      transparent 40%,
+      #ff4bb505
+    );
+    box-shadow:
+      0 8px 28px var(--panel-shadow),
+      inset 0 1px 0 #ffffff06;
+  }
+  .field {
+    transition:
+      border-color 150ms,
+      box-shadow 150ms;
+  }
+  .field:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 12px #65d9ff20;
+  }
+  .metric-icon {
+    border: 1px solid #65d9ff30;
+  }
+  .panel:nth-child(even) .metric-icon {
+    color: var(--secondary);
+    background: #ff4bb512;
+    border-color: #ff4bb530;
+  }
+  .brand-wordmark {
+    color: var(--accent);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-shadow: 0 0 24px #65d9ff35;
+  }
+  .brand-mark {
+    background: linear-gradient(135deg, #65d9ff, #8571ff 50%, #ff4bb5);
+    box-shadow: 0 0 18px #8571ff50;
+  }
+  .neon-button {
+    background: var(--button-gradient);
+    color: var(--button-text);
+    box-shadow: 0 2px 8px var(--panel-shadow);
+  }
+  .neon-button:hover {
+    box-shadow: 0 2px 12px var(--panel-shadow);
+    filter: brightness(1.04);
+  }
+  .neon-heading {
+    background: var(--heading-gradient);
+    background-clip: text;
+    color: transparent;
+  }
+  .workspace-sidebar {
+    border-right: 1px solid var(--border);
+    background-image: linear-gradient(
+      180deg,
+      #65d9ff07,
+      transparent 30%,
+      #ff4bb506
+    );
+  }
+  .workspace-header {
+    background: color-mix(in srgb, var(--sidebar) 85%, transparent);
+    backdrop-filter: blur(16px);
+  }
+  .login-card {
+    border-top-color: #65d9ff70;
+    box-shadow:
+      0 0 40px #65d9ff0c,
+      0 20px 80px #ff4bb510;
+  }
+  .chart-fill {
+    background: linear-gradient(90deg, #65d9ff, #8571ff 60%, #ff4bb5);
+    box-shadow: 0 0 8px #8571ff35;
   }
 }

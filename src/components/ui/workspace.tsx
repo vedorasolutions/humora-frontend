@@ -13,7 +13,9 @@ export function PageHeader({
   return (
     <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="neon-heading text-2xl font-semibold tracking-tight">
+          {title}
+        </h1>
         {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
       </div>
       {children}
@@ -28,8 +30,8 @@ export function StatusBadge({ status }: { status: string }) {
         (['ACTIVE', 'VERIFIED', 'APPROVED', 'COMPLETED'].includes(
           status.toUpperCase(),
         )
-          ? 'bg-emerald-400/10 text-emerald-300'
-          : 'bg-amber-400/10 text-amber-300')
+          ? 'bg-emerald-400/10 text-emerald-700 dark:text-emerald-300'
+          : 'bg-amber-400/10 text-amber-700 dark:text-amber-300')
       }
     >
       {status.toLowerCase()}

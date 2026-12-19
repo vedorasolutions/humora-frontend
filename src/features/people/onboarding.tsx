@@ -335,7 +335,7 @@ export function Onboarding({ row }: { row?: Detail }) {
           )}
         </fieldset>
         {save.error && (
-          <p className="mt-4 text-rose-300" role="alert">
+          <p className="mt-4 text-rose-700 dark:text-rose-300" role="alert">
             {message(save.error)}
           </p>
         )}

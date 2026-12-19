@@ -243,7 +243,7 @@ function LibraryView({
           <span>Uploaded {v.createdAt.slice(0, 10)}</span>
           {v.issue && <span>Issued {v.issue.slice(0, 10)}</span>}
           {v.expiry && <span>Expires {v.expiry.slice(0, 10)}</span>}
-          {exp && <span className="text-amber-300">{exp}</span>}
+          {exp && <span className="text-amber-700 dark:text-amber-300">{exp}</span>}
           <StatusBadge
             status={v.status === 'Verified' ? 'VERIFIED' : v.status}
           />
@@ -262,7 +262,7 @@ function LibraryView({
             </button>
           )}
         </div>
-        {v.rejection && <p className="text-rose-300">{v.rejection}</p>}
+        {v.rejection && <p className="text-rose-700 dark:text-rose-300">{v.rejection}</p>}
       </div>
     );
   }
@@ -350,7 +350,7 @@ function LibraryView({
                   <strong>Missing mandatory documents</strong>
                   <ul>
                     {missing.map((t) => (
-                      <li className="mt-1 text-amber-300" key={t.id}>
+                      <li className="mt-1 text-amber-700 dark:text-amber-300" key={t.id}>
                         {t.name}
                       </li>
                     ))}

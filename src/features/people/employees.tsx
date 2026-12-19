@@ -165,7 +165,7 @@ function Directory({
           )}
           {can('employees.manage') && (
             <Link
-              className="rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-slate-950"
+              className="rounded-lg neon-button px-4 py-2.5 text-sm font-medium"
               href={base + '?create=1'}
             >
               Add employee
@@ -400,7 +400,7 @@ function Profile({
                 {d.portalEmail}
               </p>
               {failed && (
-                <p role="alert" className="text-amber-300">
+                <p role="alert" className="text-amber-700 dark:text-amber-300">
                   Employee saved. The invitation failed. Check email and retry.
                 </p>
               )}
@@ -507,7 +507,7 @@ function Profile({
             </>
           )}
           {['Separated', 'Inactive'].includes(action) && (
-            <p className="col-span-full text-amber-300">
+            <p className="col-span-full text-amber-700 dark:text-amber-300">
               This revokes linked portal access immediately.
             </p>
           )}

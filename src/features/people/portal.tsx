@@ -1,4 +1,5 @@
 'use client';
+import { MyPayslips } from '@/features/payroll-outputs/outputs';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -167,7 +168,7 @@ function Personal({ employee: e }: { employee: Employee }) {
             <Entries name="experience" value={experience} onChange={work} />
           </fieldset>
           {save.error && (
-            <p role="alert" className="mt-3 text-rose-300">
+            <p role="alert" className="mt-3 text-rose-700 dark:text-rose-300">
               {message(save.error)}
             </p>
           )}
@@ -243,12 +244,12 @@ function DocumentSummary({ open }: { open: () => void }) {
         verification
       </p>
       {due.length > 0 && (
-        <p className="text-amber-300">
+        <p className="text-amber-700 dark:text-amber-300">
           {due.length} expired or expiring within 30 days
         </p>
       )}
       {missing.length > 0 && (
-        <p className="text-amber-300">
+        <p className="text-amber-700 dark:text-amber-300">
           {missing.map((t) => t.name).join(', ')}
         </p>
       )}
@@ -289,6 +290,7 @@ const selfTabs = [
   'Company Documents',
   'Holiday Calendar',
   'My Leaves',
+  'My Payslips',
   'Account',
 ];
 function RecentLeave() {
@@ -342,7 +344,9 @@ export function SelfService() {
       ? 'My Documents'
       : view === 'leave'
         ? 'My Leaves'
-        : 'Overview';
+        : view === 'payslips'
+          ? 'My Payslips'
+          : 'Overview';
   });
   const q = useOrganizationData<Schedule & { employee?: Employee }>(base);
   const e = q.data?.employee;
@@ -350,12 +354,14 @@ export function SelfService() {
     <main>
       <PageHeader
         title="Self Service"
-        subtitle="Personal details, documents and holidays"
+        subtitle="Personal details, documents, leave and payslips"
       />
       <Tabs items={selfTabs} active={tab} onChange={open} />
       <div className="space-y-4">
         {tab === 'Account' ? (
           <Account />
+        ) : tab === 'My Payslips' ? (
+          <MyPayslips />
         ) : tab === 'My Leaves' ? (
           <Leave mode="self" />
         ) : q.error || !q.data ? (

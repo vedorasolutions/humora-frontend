@@ -94,6 +94,39 @@ export function navigation(permissions: string[]) {
       visible: overview,
       description: 'Explore employee, leave, document and approval reports.',
     },
+    {
+      href: '/app/formulas',
+      title: 'Formula Library',
+      icon: ListChecks,
+      visible: has('formulas.read'),
+    },
+    {
+      href: '/app/salary-setup',
+      title: 'Salary Setup',
+      icon: ChartColumn,
+      visible: has('salary.read'),
+    },
+    {
+      href: '/app/payroll',
+      title: 'Payroll',
+      icon: ChartColumn,
+      visible: has('payroll.read'),
+    },
+    {
+      href: '/app/payroll-outputs',
+      title: 'Payslips & Reports',
+      icon: ChartColumn,
+      visible:
+        has('payroll.read') ||
+        has('payroll.reports') ||
+        has('payroll.bank_export'),
+    },
+    {
+      href: '/app/attendance',
+      title: 'Attendance',
+      icon: CalendarDays,
+      visible: has('attendance.read'),
+    },
     { href: '/admin', title: 'Administration', icon: Settings, visible: admin },
   ].filter((item) => item.visible);
 }

@@ -40,7 +40,7 @@ function Summary({
           <Icon size={16} />
         </span>
       </div>
-      <strong className="my-1 block text-2xl tracking-tight">
+      <strong className="neon-heading my-1 block text-2xl tracking-tight">
         {value.toLocaleString()}
       </strong>
       <div className="text-xs text-muted">{children}</div>
@@ -80,12 +80,12 @@ function LeaveOverview({ approvals }: { approvals: boolean }) {
           {!requests.length && <li>No pending requests</li>}
           {requests.map(({ id, employee: name, type, days: duration }) => (
             <li key={id} className="flex flex-wrap items-center gap-2 py-2">
-              <span className="grid size-6 place-items-center rounded-full bg-cyan-900">
+              <span className="grid size-6 place-items-center rounded-full bg-secondary/15 text-secondary">
                 {name.charAt(0)}
               </span>
               {name}
               <span className="ml-auto text-muted">{type}</span>
-              <span className="rounded bg-sky-400/10 px-1.5 py-1 text-sky-300">
+              <span className="rounded bg-sky-400/10 px-1.5 py-1 text-sky-700 dark:text-sky-300">
                 {duration}
               </span>
             </li>
@@ -106,7 +106,7 @@ function LeaveOverview({ approvals }: { approvals: boolean }) {
               <span className="w-15">{label}</span>
               <div className="h-2.5 flex-1 rounded-sm bg-surface-raised">
                 <div
-                  className="h-full rounded-sm bg-linear-to-r from-cyan-300 to-sky-400"
+                  className="h-full rounded-sm chart-fill"
                   style={{ width: (100 * n) / leaveTypes[0][1] + '%' }}
                 />
               </div>
@@ -131,7 +131,7 @@ function Activity({ id }: { id: string }) {
     <section className="panel">
       <h2>
         Recent activity{' '}
-        <span className="ml-1 text-[10px] font-medium text-emerald-300">
+        <span className="ml-1 text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
           Live
         </span>
       </h2>
@@ -228,9 +228,9 @@ export default function Dashboard() {
               {headcount.data && (
                 <>
                   {Math.round((active / (total || 1)) * 100)}% active rate
-                  <div className="mt-1 h-1.5 rounded bg-slate-700">
+                  <div className="mt-1 h-1.5 rounded bg-surface-raised">
                     <div
-                      className="h-full rounded bg-linear-to-r from-sky-500 to-cyan-300"
+                      className="h-full rounded chart-fill"
                       style={{ width: (active / (total || 1)) * 100 + '%' }}
                     />
                   </div>

@@ -7,9 +7,9 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-accent text-slate-950 hover:bg-cyan-200',
+        default: 'neon-button',
         outline:
-          'border border-border bg-transparent text-foreground hover:bg-surface-raised',
+          'border border-border bg-transparent text-foreground hover:border-accent/60 hover:bg-surface-raised',
       },
       size: {
         default: 'h-10 px-4 py-2',

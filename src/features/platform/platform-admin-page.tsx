@@ -16,7 +16,7 @@ export function PlatformAdminPage() {
         </p>
       )}
       {companies.isError && (
-        <p role="alert" className="text-sm text-rose-300">
+        <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
           {errorMessage(companies.error)}
         </p>
       )}

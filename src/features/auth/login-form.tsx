@@ -14,6 +14,9 @@ import {
   type TenantSelectionOption,
 } from '@/lib/auth-api';
 import { Button } from '@/components/ui/button';
+import { ThemeToggle } from '@/providers/theme-provider';
+
+const development = process.env.NODE_ENV === 'development';
 
 export function LoginForm() {
   const router = useRouter();
@@ -104,7 +107,9 @@ export function LoginForm() {
       );
       setOtpRequested(true);
       setMessage(
-        'If your details are eligible, a one-time code has been sent to your email.',
+        development
+          ? ''
+          : 'If your details are eligible, a one-time code has been sent to your email.',
       );
     } catch (requestError) {
       setError(
@@ -192,23 +197,30 @@ export function LoginForm() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col px-6 py-10 sm:px-10 sm:py-16">
+    <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col justify-center px-6 py-10 sm:px-10 sm:py-16">
+      <ThemeToggle className="absolute top-4 right-4" />
       <header className="mb-7 text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">
           Human resources platform
         </p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-foreground">
-          HUMORA HRMS
+        <h1 className="brand-wordmark mt-3 text-4xl sm:text-6xl">
+          HUMORA <span className="text-secondary">HRMS</span>
         </h1>
       </header>
 
-      <section className="mx-auto w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-lg shadow-primary/10 sm:p-8">
+      <section className="login-card mx-auto w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-lg shadow-primary/10 sm:p-8">
         <p className="text-sm font-medium text-accent">Secure sign in</p>
         <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground">
-          {otpRequested ? 'Check your email' : 'Welcome back'}
+          {otpRequested
+            ? development
+              ? 'Enter your sign-in code'
+              : 'Check your email'
+            : 'Welcome back'}
         </h2>
         <p className="mt-2 text-sm leading-6 text-muted">
-          Sign in with a one-time email code. No password is required.
+          {development
+            ? 'Sign in with your work email and development code 123456.'
+            : 'Sign in with a one-time email code. No password is required.'}
         </p>
 
         <form className="mt-6 space-y-4" onSubmit={submit}>
@@ -264,7 +276,7 @@ export function LoginForm() {
           )}
 
           {error && (
-            <p className="text-sm text-rose-300" role="alert">
+            <p className="text-sm text-rose-700 dark:text-rose-300" role="alert">
               {error}
             </p>
           )}

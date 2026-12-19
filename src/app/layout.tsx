@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { QueryProvider } from '@/providers/query-provider';
-import { Toaster } from 'sonner';
+import { ThemedToaster } from '@/providers/theme-provider';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -14,10 +14,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: "try { document.documentElement.dataset.theme = localStorage.getItem('humora-theme') === 'light' ? 'light' : 'dark'; } catch {}",
+          }}
+        />
+      </head>
       <body>
         <QueryProvider>{children}</QueryProvider>
-        <Toaster theme="dark" position="bottom-right" />
+        <ThemedToaster />
       </body>
     </html>
   );

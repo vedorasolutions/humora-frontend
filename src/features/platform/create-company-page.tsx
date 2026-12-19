@@ -9,6 +9,8 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { apiRequest } from '@/lib/api-client';
 import { companiesQuery, errorMessage } from './companies-api';
 
+const development = process.env.NODE_ENV === 'development';
+
 interface CreateCompanyInput {
   companyName: string;
   adminName: string;
@@ -26,12 +28,17 @@ export function CreateCompanyPage() {
 
   const createCompany = useMutation({
     mutationFn: (input: CreateCompanyInput) =>
-      apiRequest<{ invitationSent: boolean }>('/platform-admin/companies', {
-        method: 'POST',
-        body: JSON.stringify(input),
-      }),
-    onSuccess: async ({ invitationSent }) => {
-      if (invitationSent) {
+      apiRequest<{ invitationSent: boolean; adminApproved: boolean }>(
+        '/platform-admin/companies',
+        {
+          method: 'POST',
+          body: JSON.stringify(input),
+        },
+      ),
+    onSuccess: async ({ invitationSent, adminApproved }) => {
+      if (adminApproved) {
+        toast.success('Company created and Tenant Admin approved.');
+      } else if (invitationSent) {
         toast.success('Company created and Tenant Admin invitation sent.');
       } else {
         toast.warning(
@@ -60,8 +67,9 @@ export function CreateCompanyPage() {
       <section className="panel">
         <h1 className="text-xl font-semibold">Create company</h1>
         <p className="mt-2 text-sm leading-6 text-muted">
-          HUMORA creates its internal tenant slug and sends the initial Tenant
-          Admin an invitation link.
+          {development
+            ? 'The company and its Tenant Admin will be active immediately. The admin can sign in with code 123456.'
+            : 'HUMORA creates its internal tenant slug and sends the initial Tenant Admin an invitation link.'}
         </p>
         <form
           className="mt-6 grid gap-4 sm:grid-cols-2"
@@ -112,7 +120,9 @@ export function CreateCompanyPage() {
             <Button disabled={createCompany.isPending} type="submit">
               {createCompany.isPending
                 ? 'Creating…'
-                : 'Create company and invite admin'}
+                : development
+                  ? 'Create company and approve admin'
+                  : 'Create company and invite admin'}
             </Button>
             <Link
               href="/platform/companies"

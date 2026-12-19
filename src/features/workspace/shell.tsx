@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { ThemeToggle } from '@/providers/theme-provider';
 import { getSession, signOut } from '@/lib/auth-api';
 import { selected, exitCompany } from '@/lib/company';
 import { apiRequest } from '@/lib/api-client';
@@ -84,10 +85,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
     return (
       <>
         <div className="flex h-19 shrink-0 items-center gap-2 border-b border-border px-5 text-base font-bold tracking-tight">
-          <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-linear-to-tr from-blue-600 to-cyan-300">
+          <span className="grid size-7 shrink-0 place-items-center rounded-lg brand-mark">
             <Sparkle size={16} fill="white" />
           </span>
-          {!compact && 'HUMORA'}
+          {!compact && <span className="brand-wordmark">HUMORA</span>}
         </div>
         <nav
           aria-label="Workspace"
@@ -121,7 +122,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               aria-label="User profile"
               title="Profile and sign out"
             >
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-cyan-900 font-medium text-cyan-100">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary/15 font-medium text-secondary">
                 {auth?.user.name.charAt(0)}
               </span>
               {!compact && (
@@ -157,7 +158,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-dvh">
       <aside
         className={
-          'sticky top-0 z-20 hidden h-dvh shrink-0 flex-col bg-sidebar min-[960px]:flex ' +
+          'sticky top-0 z-20 hidden h-dvh shrink-0 flex-col bg-sidebar workspace-sidebar min-[960px]:flex ' +
           (small ? 'w-20' : 'w-[16%] min-w-47 max-w-60')
         }
       >
@@ -166,10 +167,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <dialog
         aria-label="Navigation"
         ref={drawer}
-        className="m-0 h-dvh max-h-none w-72 bg-sidebar backdrop:bg-black/40 open:flex open:flex-col"
+        className="m-0 h-dvh max-h-none w-72 bg-sidebar workspace-sidebar backdrop:bg-black/40 open:flex open:flex-col"
       >
         <button
-          className="absolute top-3 right-3 p-1 text-white"
+          className="absolute top-3 right-3 p-1 text-foreground"
           aria-label="Close navigation"
           onClick={() => drawer.current?.close()}
         >
@@ -178,7 +179,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {sidebar(false)}
       </dialog>
       <div className="min-w-0 flex-1">
-        <header className="flex min-h-19 flex-wrap items-center gap-3 border-b border-border px-4 py-3 sm:px-7">
+        <header className="workspace-header flex min-h-19 flex-wrap items-center gap-3 border-b border-border px-4 py-3 sm:px-7">
           {selected && (
             <div className="flex w-full flex-wrap items-center gap-3 text-sm">
               <span className="rounded-lg bg-accent/10 px-3 py-2 font-semibold text-accent">
@@ -218,7 +219,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </button>
 
           <div className="min-w-0 flex-1">
-            <p className="truncate font-semibold tracking-tight sm:text-lg">
+            <p className="neon-heading truncate font-semibold tracking-tight sm:text-lg">
               Welcome back, {auth.user.name.split(' ')[0]}!
             </p>
             <p className="truncate text-xs text-muted">
@@ -311,6 +312,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 ))}
             </div>
           </details>
+          <ThemeToggle className="shrink-0" />
           <details
             className="relative hidden min-[960px]:block"
             onBlur={closeMenu}

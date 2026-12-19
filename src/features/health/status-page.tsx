@@ -5,6 +5,7 @@ import { Activity, CircleAlert, RotateCw, Server } from 'lucide-react';
 import { ApiError } from '@/lib/api-client';
 import { getLiveness, getReadiness } from '@/lib/health-api';
 import { Button } from '@/components/ui/button';
+import { ThemeToggle } from '@/providers/theme-provider';
 
 const queryKeys = {
   live: ['health', 'live'] as const,
@@ -74,13 +75,12 @@ export function StatusPage() {
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">
             Human resources platform
           </p>
-          <h1 className="mt-1 text-xl font-semibold tracking-tight text-foreground">
-            HUMORA HRMS
-          </h1>
+          <h1 className="brand-wordmark mt-1 text-xl">HUMORA HRMS</h1>
         </div>
+        <ThemeToggle className="ml-auto shrink-0" />
       </header>
 
-      <section className="rounded-2xl border border-border bg-surface p-6 shadow-lg shadow-primary/10 sm:p-8">
+      <section className="login-card rounded-2xl border border-border bg-surface p-6 shadow-lg shadow-primary/10 sm:p-8">
         <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
           <div>
             <p className="text-sm font-medium text-accent">System status</p>
@@ -148,7 +148,7 @@ export function StatusPage() {
           readyUnavailable ||
           readiness?.status === 'unavailable') && (
           <div
-            className="mt-5 flex items-start gap-2 text-sm text-rose-300"
+            className="mt-5 flex items-start gap-2 text-sm text-rose-700 dark:text-rose-300"
             role="status"
           >
             <CircleAlert
@@ -167,7 +167,7 @@ export function StatusPage() {
         )}
       </section>
 
-      <footer className="mt-auto flex items-center gap-2 pt-10 text-xs text-slate-500">
+      <footer className="mt-auto flex items-center gap-2 pt-10 text-xs text-muted">
         <Server size={14} aria-hidden="true" />
         <span>HUMORA development services</span>
       </footer>
