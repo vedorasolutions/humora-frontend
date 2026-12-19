@@ -14,7 +14,6 @@ import {
   Plus,
   Search,
   ChevronDown,
-  CalendarDays,
   Sparkle,
   CircleHelp,
 } from 'lucide-react';
@@ -25,6 +24,7 @@ import { getSession, signOut } from '@/lib/auth-api';
 import { selected, exitCompany } from '@/lib/company';
 import { apiRequest } from '@/lib/api-client';
 import { WorkspaceContext, type Workspace, navigation } from './navigation';
+import { PeriodPicker, currentMonth, WorkspacePeriodContext } from './month';
 
 export function useLogout() {
   const router = useRouter();
@@ -43,6 +43,7 @@ export function useLogout() {
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [small, setSmall] = useState(false);
+  const [period, setPeriod] = useState(currentMonth);
   const drawer = useRef<HTMLDialogElement>(null);
   const { data: auth } = useQuery({
     queryKey: ['auth', 'session'],
@@ -179,7 +180,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {sidebar(false)}
       </dialog>
       <div className="min-w-0 flex-1">
-        <header className="workspace-header flex min-h-19 flex-wrap items-center gap-3 border-b border-border px-4 py-3 sm:px-7">
+        <header className="workspace-header relative z-30 flex min-h-19 flex-wrap items-center gap-3 border-b border-border px-4 py-3 sm:px-7">
           {selected && (
             <div className="flex w-full flex-wrap items-center gap-3 text-sm">
               <span className="rounded-lg bg-accent/10 px-3 py-2 font-semibold text-accent">
@@ -325,49 +326,45 @@ export function Shell({ children }: { children: React.ReactNode }) {
               your profile at the bottom to sign out.
             </p>
           </details>
-          <span className="hidden items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs xl:flex">
-            <CalendarDays size={14} />
-            {date.toLocaleDateString('en-US', {
-              month: 'short',
-              year: 'numeric',
-            })}
-          </span>
+          <PeriodPicker period={period} onChange={setPeriod} />
         </header>
-        <div className="mx-auto max-w-[1600px] p-4 xl:p-6">
-          {platform ? (
-            children
-          ) : context.isError ? (
-            <div role="alert">
-              Unable to load workspace.{' '}
-              <Button onClick={() => context.refetch()}>Retry</Button>
-            </div>
-          ) : !context.data ? (
-            <p role="status">Loading workspace…</p>
-          ) : !current ? (
-            <p role="alert">
-              This page is unavailable for your account.{' '}
-              <Link href="/app" className="underline">
-                Return to dashboard
-              </Link>
-            </p>
-          ) : (
-            <WorkspaceContext.Provider value={context.data}>
-              {path !== '/app' && (
-                <nav
-                  aria-label="Breadcrumb"
-                  className="mb-3 flex items-center gap-2 text-xs text-muted"
-                >
-                  <Link href="/app" className="hover:text-accent">
-                    Dashboard
-                  </Link>
-                  <span aria-hidden="true">/</span>
-                  <span aria-current="page">{current.title}</span>
-                </nav>
-              )}
-              <div key={auth.session.id}>{children}</div>
-            </WorkspaceContext.Provider>
-          )}
-        </div>
+        <WorkspacePeriodContext.Provider value={period}>
+          <div className="mx-auto max-w-[1600px] p-4 xl:p-6">
+            {platform ? (
+              children
+            ) : context.isError ? (
+              <div role="alert">
+                Unable to load workspace.{' '}
+                <Button onClick={() => context.refetch()}>Retry</Button>
+              </div>
+            ) : !context.data ? (
+              <p role="status">Loading workspace…</p>
+            ) : !current ? (
+              <p role="alert">
+                This page is unavailable for your account.{' '}
+                <Link href="/app" className="underline">
+                  Return to dashboard
+                </Link>
+              </p>
+            ) : (
+              <WorkspaceContext.Provider value={context.data}>
+                {path !== '/app' && (
+                  <nav
+                    aria-label="Breadcrumb"
+                    className="mb-3 flex items-center gap-2 text-xs text-muted"
+                  >
+                    <Link href="/app" className="hover:text-accent">
+                      Dashboard
+                    </Link>
+                    <span aria-hidden="true">/</span>
+                    <span aria-current="page">{current.title}</span>
+                  </nav>
+                )}
+                <div key={auth.session.id}>{children}</div>
+              </WorkspaceContext.Provider>
+            )}
+          </div>
+        </WorkspacePeriodContext.Provider>
       </div>
     </div>
   );

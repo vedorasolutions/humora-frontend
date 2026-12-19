@@ -8,6 +8,8 @@ import {
   CalendarDays,
   ListChecks,
   Clock3,
+  ArrowUpRight,
+  UserPlus,
   type LucideIcon,
 } from 'lucide-react';
 import { getSession } from '@/lib/auth-api';
@@ -17,9 +19,15 @@ import {
   WorkspaceContext,
   useAccess,
 } from '@/features/workspace/navigation';
-import { Metric } from '@/features/people/analytics';
-import { CalendarList } from '@/features/people/schedule';
+import { DonutChart, Metric } from '@/features/people/analytics';
+import { DashboardHolidays } from '@/features/people/schedule';
+import Link from 'next/link';
 import { EmployeeOverview } from '@/features/people/portal';
+import {
+  periodLabel,
+  periodRange,
+  useWorkspacePeriod,
+} from '@/features/workspace/month';
 
 function Summary({
   icon: Icon,
@@ -33,14 +41,14 @@ function Summary({
   children: React.ReactNode;
 }) {
   return (
-    <article className="panel relative">
+    <article className="panel relative min-h-29">
       <div className="flex items-center justify-between gap-1 text-[13px] font-medium">
         {label}
         <span className="metric-icon shrink-0">
           <Icon size={16} />
         </span>
       </div>
-      <strong className="neon-heading my-1 block text-2xl tracking-tight">
+      <strong className="neon-heading my-2 block text-3xl font-semibold tracking-tight tabular-nums">
         {value.toLocaleString()}
       </strong>
       <div className="text-xs text-muted">{children}</div>
@@ -50,7 +58,11 @@ function Summary({
 
 function LeaveOverview({ approvals }: { approvals: boolean }) {
   const { data } = useLeave('admin', false);
-  const requests = data?.applications.filter((a) => a.review).slice(0, 5) ?? [];
+  const period = useWorkspacePeriod();
+  const { start, end } = periodRange(period);
+  const periodApplications =
+    data?.applications.filter((a) => a.start < end && a.end >= start) ?? [];
+  const requests = periodApplications.filter((a) => a.review).slice(0, 5);
   const counts = new Map<string, number>();
   for (const a of data?.applications ?? [])
     if (
@@ -60,12 +72,25 @@ function LeaveOverview({ approvals }: { approvals: boolean }) {
     )
       counts.set(a.type, (counts.get(a.type) ?? 0) + 1);
   const leaveTypes = Array.from(counts).sort((a, b) => b[1] - a[1]);
+  const requestStatuses = new Map<string, number>();
+  for (const request of periodApplications) {
+    requestStatuses.set(
+      request.status,
+      (requestStatuses.get(request.status) ?? 0) + 1,
+    );
+  }
+  const statusColors: Record<string, string> = {
+    Approved: '#34d399',
+    Pending: '#fbbf24',
+    Rejected: '#fb7185',
+    Cancelled: '#94a3b8',
+  };
   const [showRequests, setShowRequests] = useState(false);
   const show = approvals && showRequests;
   return (
     <section className="panel">
       <div className="flex flex-wrap items-center justify-between gap-1">
-        <h2>{show ? 'Pending leave requests' : 'Approved leave today'}</h2>
+        <h2>{show ? 'Pending leave requests' : 'Leave requests'}</h2>
         {approvals && (
           <button
             className="rounded bg-surface-raised px-2 py-1 text-[11px] text-accent"
@@ -75,6 +100,7 @@ function LeaveOverview({ approvals }: { approvals: boolean }) {
           </button>
         )}
       </div>
+      <p className="mt-1 text-xs text-muted">{periodLabel(period)}</p>
       {show ? (
         <ul className="mt-3 divide-y divide-border text-xs">
           {!requests.length && <li>No pending requests</li>}
@@ -92,34 +118,46 @@ function LeaveOverview({ approvals }: { approvals: boolean }) {
           ))}
         </ul>
       ) : (
-        <div className="mt-4 space-y-3">
-          {!leaveTypes.length && (
-            <p className="text-sm text-muted">
-              {data ? 'No approved leave today' : 'Leave data unavailable'}
-            </p>
-          )}
-          {leaveTypes.map(([label, n]) => (
-            <div
-              key={label}
-              className="flex items-center gap-2 text-xs text-muted"
-            >
-              <span className="w-15">{label}</span>
-              <div className="h-2.5 flex-1 rounded-sm bg-surface-raised">
-                <div
-                  className="h-full rounded-sm chart-fill"
-                  style={{ width: (100 * n) / leaveTypes[0][1] + '%' }}
-                />
+        <>
+          {data ? (
+            <>
+              <DonutChart
+                values={Array.from(requestStatuses, ([label, value]) => ({
+                  label,
+                  value,
+                  color: statusColors[label],
+                }))}
+                centerLabel="Requests"
+              />
+              <div className="mt-4 border-t border-border pt-3 text-xs">
+                <p className="font-medium text-muted">Approved leave today</p>
+                {leaveTypes.length ? (
+                  leaveTypes.map(([label, n]) => (
+                    <div
+                      key={label}
+                      className="mt-2 flex items-center justify-between"
+                    >
+                      <span>{label}</span>
+                      <strong className="text-accent">{n}</strong>
+                    </div>
+                  ))
+                ) : (
+                  <p className="mt-1 text-muted">No approved leave today</p>
+                )}
               </div>
-              {n}
-            </div>
-          ))}
-        </div>
+            </>
+          ) : (
+            <p className="mt-4 text-sm text-muted">Leave data unavailable</p>
+          )}
+        </>
       )}
     </section>
   );
 }
 
 function Activity({ id }: { id: string }) {
+  const period = useWorkspacePeriod();
+  const { from, next } = periodRange(period);
   const activity = useQuery({
     queryKey: ['tenant-admin', 'members', id],
     queryFn: () =>
@@ -127,30 +165,40 @@ function Activity({ id }: { id: string }) {
         '/tenant-admin/members',
       ),
   });
+  const periodActivity =
+    activity.data?.filter((item) => {
+      const created = new Date(item.createdAt);
+      return created >= from && created < next;
+    }) ?? [];
   return (
     <section className="panel">
-      <h2>
-        Recent activity{' '}
-        <span className="ml-1 text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
-          Live
-        </span>
-      </h2>
+      <h2>Recent activity</h2>
+      <p className="mt-1 text-xs text-muted">
+        Account registrations · {periodLabel(period)}
+      </p>
       <div className="mt-2 divide-y divide-border text-xs">
         {activity.isPending ? (
           <p role="status">Loading activity…</p>
         ) : activity.isError ? (
           <p role="alert">Unable to load activity.</p>
-        ) : !activity.data.length ? (
-          <p>No recent account activity.</p>
+        ) : !periodActivity.length ? (
+          <p>No account activity in this period.</p>
         ) : (
-          activity.data.slice(0, 4).map((m) => (
-            <div key={m.id} className="flex items-center gap-2 py-2">
-              <Clock3 size={16} className="shrink-0 text-accent" />
-              <span>
-                Account created for <b>{m.user.name}</b>
+          periodActivity.slice(0, 4).map((m) => (
+            <div key={m.id} className="flex items-center gap-3 py-3">
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent/10 text-accent">
+                <UserPlus size={16} />
               </span>
-              <time className="ml-auto shrink-0 text-xs text-muted">
-                {new Date(m.createdAt).toLocaleDateString()}
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium">{m.user.name}</p>
+                <p className="mt-0.5 text-xs text-muted">Account created</p>
+              </div>
+              <time className="flex shrink-0 items-center gap-1 text-xs text-muted">
+                <Clock3 size={12} />
+                {new Date(m.createdAt).toLocaleDateString(undefined, {
+                  month: 'short',
+                  day: 'numeric',
+                })}
               </time>
             </div>
           ))
@@ -166,6 +214,7 @@ export default function Dashboard() {
     queryFn: getSession,
   });
   const workspace = useContext(WorkspaceContext);
+  const period = useWorkspacePeriod();
   const items = navigation(workspace.permissions);
   const can = useAccess();
   const overview = items.some((i) => i.href === '/app/reports');
@@ -197,9 +246,23 @@ export default function Dashboard() {
     ).length ?? 0;
   return (
     <main className="space-y-4">
-      <h1 className="sr-only">Dashboard</h1>
+      {!overview && <h1 className="sr-only">Dashboard</h1>}
       {overview && (
         <>
+          <header className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="text-xl font-semibold">Workforce overview</h1>
+              <p className="mt-1 text-sm text-muted">
+                {workspace.companyName} · {periodLabel(period)}
+              </p>
+            </div>
+            <Link
+              href="/app/reports"
+              className="flex items-center gap-1.5 text-sm text-accent"
+            >
+              View reports <ArrowUpRight size={15} />
+            </Link>
+          </header>
           {headcount.isPending && (
             <p role="status">Loading employee counts...</p>
           )}
@@ -256,20 +319,20 @@ export default function Dashboard() {
               </Summary>
             )}
           </div>
-          <div className="grid gap-4 min-[960px]:grid-cols-2">
+          <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
             <Metric name="departments" title="Employees by department" />
             <Metric name="branches" title="Employees by branch" />
+          </div>
+          <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))]">
             <Metric name="statuses" title="Employment status" />
-            {hr && (
-              <Metric name="utilization" title="Leave used this cycle (days)" />
-            )}
+            {hr && <Metric name="utilization" title="Leave utilization" />}
+            {hr && <LeaveOverview approvals={approvals} />}
+          </div>
+          <div className="grid items-start gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))]">
             {can('documents.read') && (
               <Metric name="expiry" title="Document expiry" />
             )}
-            {leave && <CalendarList data={leave} upcoming />}
-          </div>
-          <div className="grid gap-4 min-[960px]:grid-cols-3">
-            {hr && <LeaveOverview approvals={approvals} />}
+            {leave && <DashboardHolidays data={leave} period={period} />}
             {can('members.read') && data && <Activity id={data.session.id} />}
           </div>
         </>

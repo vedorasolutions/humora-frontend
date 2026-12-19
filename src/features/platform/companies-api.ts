@@ -24,3 +24,49 @@ export function errorMessage(error: unknown): string {
     ? error.message
     : 'The request could not be completed. Try again.';
 }
+
+export interface PlatformDashboard {
+  employeeCounts: { companyId: string; count: number }[];
+  activeUsers: number;
+  activity: {
+    id: string;
+    action: string;
+    companyId: string | null;
+    createdAt: string;
+    status?: string;
+  }[];
+}
+
+export const dashboardQuery = queryOptions({
+  queryKey: ['platform-admin', 'dashboard'],
+  queryFn: () =>
+    apiRequest<PlatformDashboard>('/platform-admin/companies/dashboard'),
+  staleTime: 0,
+});
+
+interface PlatformHealth {
+  status: 'ok' | 'unavailable';
+  dependencies: { postgres: 'up' | 'down'; redis: 'up' | 'down' };
+}
+
+export const healthQuery = queryOptions({
+  queryKey: ['platform-admin', 'health'],
+  queryFn: async () => {
+    try {
+      return await apiRequest<PlatformHealth>('/health/ready');
+    } catch (error) {
+      if (
+        error instanceof ApiError &&
+        error.status === 503 &&
+        error.payload &&
+        typeof error.payload === 'object' &&
+        'dependencies' in error.payload
+      ) {
+        return error.payload as PlatformHealth;
+      }
+      throw error;
+    }
+  },
+  refetchInterval: 30000,
+  retry: false,
+});

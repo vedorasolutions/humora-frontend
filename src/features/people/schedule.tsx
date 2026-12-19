@@ -1,4 +1,9 @@
 import type { Item } from './shared';
+import {
+  periodLabel,
+  periodRange,
+  type WorkspacePeriod,
+} from '../workspace/month';
 type Calendar = {
   branch: Item;
   days: number[];
@@ -87,6 +92,99 @@ export function CalendarList({
           </div>
         );
       })}
+    </section>
+  );
+}
+
+export function DashboardHolidays({
+  data,
+  period,
+}: {
+  data: Schedule;
+  period: WorkspacePeriod;
+}) {
+  const { start, end } = periodRange(period);
+  const grouped = new Map<
+    string,
+    { date: string; name: string; branches: string[] }
+  >();
+  for (const { branch, holidays } of data.calendar) {
+    for (const holiday of holidays) {
+      if (holiday.date < start || holiday.date >= end) continue;
+      const key = holiday.date + '|' + holiday.name;
+      const entry = grouped.get(key) ?? {
+        date: holiday.date,
+        name: holiday.name,
+        branches: [],
+      };
+      entry.branches.push(branch.name);
+      grouped.set(key, entry);
+    }
+  }
+  const upcoming = [...grouped.values()]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, 5);
+  return (
+    <section className="panel">
+      <h2>Holidays</h2>
+      <p className="mt-1 text-xs text-muted">
+        {periodLabel(period)} · Across company branches
+      </p>
+      <ul className="mt-2 divide-y divide-border">
+        {upcoming.map((holiday) => {
+          const date = new Date(holiday.date.slice(0, 10) + 'T00:00:00Z');
+          return (
+            <li
+              className="flex items-center gap-3 py-3"
+              key={holiday.date + '|' + holiday.name}
+            >
+              <time
+                dateTime={holiday.date}
+                className="grid size-12 shrink-0 place-content-center rounded-lg border border-accent/20 bg-accent/10 text-center text-accent"
+              >
+                <strong className="text-lg leading-none">
+                  {date.getUTCDate()}
+                </strong>
+                <span className="text-[10px] uppercase">
+                  {date.toLocaleDateString(undefined, {
+                    month: 'short',
+                    timeZone: 'UTC',
+                  })}
+                </span>
+              </time>
+              <div className="min-w-0">
+                <h3 className="text-sm font-medium">{holiday.name}</h3>
+                <p className="mt-1 text-xs text-muted">
+                  {holiday.branches.length === data.calendar.length
+                    ? 'All visible branches'
+                    : holiday.branches.join(', ')}
+                </p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {!upcoming.length && (
+        <p className="mt-4 text-sm text-muted">
+          No holidays listed for this period.
+        </p>
+      )}
+      {data.calendar.length > 0 && (
+        <details className="mt-3 border-t border-border pt-3 text-xs">
+          <summary className="text-accent">Weekly offs by branch</summary>
+          <ul className="mt-2 space-y-2 text-muted">
+            {data.calendar.map(({ branch, days }) => (
+              <li key={branch.id} className="flex justify-between gap-2">
+                <span>{branch.name}</span>
+                <span className="text-right">
+                  {days.map((day) => weekdays[day - 1]).join(', ') ||
+                    'Unspecified'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </section>
   );
 }
