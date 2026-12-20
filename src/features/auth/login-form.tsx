@@ -166,7 +166,7 @@ export function LoginForm() {
       }
     } catch (signInError) {
       setError(
-        signInError instanceof ApiError
+        signInError instanceof Error
           ? signInError.message
           : 'Unable to verify the code. Request a new code and try again.',
       );
