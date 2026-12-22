@@ -8,7 +8,7 @@ export interface ReadinessResponse {
   status: 'ok' | 'unavailable';
   dependencies: {
     postgres: 'up' | 'down';
-    redis: 'up' | 'down';
+    redis: 'up' | 'down' | 'disabled';
   };
 }
 
@@ -49,6 +49,8 @@ function isReadinessResponse(value: unknown): value is ReadinessResponse {
     'postgres' in dependencies &&
     'redis' in dependencies &&
     (dependencies.postgres === 'up' || dependencies.postgres === 'down') &&
-    (dependencies.redis === 'up' || dependencies.redis === 'down')
+    (dependencies.redis === 'up' ||
+      dependencies.redis === 'down' ||
+      dependencies.redis === 'disabled')
   );
 }

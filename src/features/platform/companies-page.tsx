@@ -16,6 +16,7 @@ const development = process.env.NODE_ENV === 'development';
 interface InviteTenantAdminInput {
   adminName: string;
   adminEmail: string;
+  adminMobile: string;
 }
 
 function InviteTenantAdminForm({
@@ -27,18 +28,20 @@ function InviteTenantAdminForm({
 }) {
   const [adminName, setAdminName] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
+  const [adminMobile, setAdminMobile] = useState('');
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    onInvite({ adminName, adminEmail });
+    onInvite({ adminName, adminEmail, adminMobile });
     setAdminName('');
     setAdminEmail('');
+    setAdminMobile('');
   }
 
   return (
     <details className="text-sm">
       <summary className="cursor-pointer text-accent">
-        {development ? 'Approve Tenant Admin' : 'Invite Tenant Admin'}
+        {development ? 'Approve Tenant Admin' : 'Set up Tenant Admin'}
       </summary>
       <form className="mt-3 grid gap-3" onSubmit={submit}>
         <label className="space-y-1 text-foreground">
@@ -62,12 +65,23 @@ function InviteTenantAdminForm({
             value={adminEmail}
           />
         </label>
+        <label className="space-y-1 text-foreground">
+          Admin mobile (optional)
+          <input
+            type="tel"
+            autoComplete="tel"
+            value={adminMobile}
+            maxLength={22}
+            onChange={(event) => setAdminMobile(event.target.value)}
+            className="w-full rounded-lg border border-border bg-surface-raised px-3 py-2 text-foreground outline-none focus:border-accent"
+          />
+        </label>
         <Button disabled={isPending} type="submit">
           {isPending
             ? 'Saving…'
             : development
               ? 'Approve admin'
-              : 'Send invitation'}
+              : 'Save admin'}
         </Button>
       </form>
     </details>
@@ -86,6 +100,7 @@ export function CompaniesPage() {
           body: JSON.stringify({
             adminName: input.adminName,
             adminEmail: input.adminEmail,
+            adminMobile: input.adminMobile,
           }),
         },
       ),

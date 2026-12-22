@@ -11,6 +11,7 @@ import {
   requestEmailOtp,
   selectTenantForSession,
   signInWithEmailOtp,
+  signInWithPassword,
   type TenantSelectionOption,
 } from '@/lib/auth-api';
 import { Button } from '@/components/ui/button';
@@ -23,7 +24,10 @@ export function LoginForm() {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const tenantSlug = searchParams.get('tenantSlug') ?? '';
+  const [mode, setMode] = useState<'company' | 'platform'>('company');
   const [email, setEmail] = useState('');
+  const [companyPassword, setCompanyPassword] = useState(false);
+  const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
   const [tenantOptions, setTenantOptions] = useState<TenantSelectionOption[]>(
     [],
@@ -109,7 +113,7 @@ export function LoginForm() {
       setMessage(
         development
           ? ''
-          : 'If your details are eligible, a one-time code has been sent to your email.',
+          : 'If your details are eligible, enter your one-time code.',
       );
     } catch (requestError) {
       setError(
@@ -124,7 +128,7 @@ export function LoginForm() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!otpRequested) {
+    if (mode === 'company' && !companyPassword && !otpRequested) {
       await sendOtp();
       return;
     }
@@ -135,15 +139,27 @@ export function LoginForm() {
     setIsSubmitting(true);
     setError('');
     try {
-      await signInWithEmailOtp(
-        email.trim(),
-        otp.trim(),
-        tenantSlug || undefined,
-        invitationToken || undefined,
-      );
+      if (mode === 'platform' || companyPassword) {
+        await signInWithPassword(
+          email.trim(),
+          password,
+          mode === 'company',
+          tenantSlug || undefined,
+        );
+      } else {
+        await signInWithEmailOtp(
+          email.trim(),
+          otp.trim(),
+          tenantSlug || undefined,
+          invitationToken || undefined,
+        );
+      }
       const session = await getSession();
       if (!session) {
         throw new Error('The sign-in session could not be verified.');
+      }
+      if (mode === 'platform' && session.session.scope !== 'PLATFORM') {
+        throw new Error('The administrator session could not be verified.');
       }
       if (session.session.scope === 'TENANT_SELECTION') {
         const options = await getTenantSelectionOptions();
@@ -211,49 +227,96 @@ export function LoginForm() {
       <section className="login-card mx-auto w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-lg shadow-primary/10 sm:p-8">
         <p className="text-sm font-medium text-accent">Secure sign in</p>
         <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground">
-          {otpRequested
-            ? development
+          {mode === 'platform'
+            ? 'Super Admin sign in'
+            : otpRequested
               ? 'Enter your sign-in code'
-              : 'Check your email'
-            : 'Welcome back'}
+              : 'Welcome back'}
         </h2>
         <p className="mt-2 text-sm leading-6 text-muted">
-          {development
-            ? 'Sign in with your work email and development code 123456.'
-            : 'Sign in with a one-time email code. No password is required.'}
+          {mode === 'platform'
+            ? 'Sign in using your administrator email and password.'
+            : companyPassword
+              ? 'Sign in with your work email or registered mobile and password.'
+              : development
+                ? 'Sign in with your work email or registered mobile and development code 123456.'
+                : 'Sign in with your work email or registered mobile number and a one-time code.'}
         </p>
 
+        {!tenantSlug && !invitationToken && tenantOptions.length === 0 && (
+          <div className="mt-5 grid grid-cols-2 gap-2 rounded-lg border border-border bg-surface-raised p-1">
+            {(['company', 'platform'] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                disabled={isSubmitting}
+                aria-pressed={mode === option}
+                className={`rounded-md px-3 py-2 text-sm font-medium ${mode === option ? 'bg-surface text-foreground shadow-sm' : 'text-muted'}`}
+                onClick={() => {
+                  setMode(option);
+                  setCompanyPassword(false);
+                  setOtpRequested(false);
+                  setOtp('');
+                  setPassword('');
+                  setEmail('');
+                  setMessage('');
+                  setError('');
+                }}
+              >
+                {option === 'company' ? 'Company user' : 'Super Admin'}
+              </button>
+            ))}
+          </div>
+        )}
         <form className="mt-6 space-y-4" onSubmit={submit}>
           <label className="block space-y-2 text-sm font-medium text-foreground">
-            Work email
+            {mode === 'platform' ? 'Email ID' : 'Email ID or mobile number'}
             <input
-              autoComplete="email"
+              autoComplete="username"
               className="w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-foreground outline-none transition focus:border-accent"
               disabled={isSubmitting || otpRequested}
               onChange={(event) => setEmail(event.target.value)}
               required
-              type="email"
+              type={mode === 'platform' ? 'email' : 'text'}
               value={email}
             />
           </label>
 
-          {otpRequested && tenantOptions.length === 0 && (
+          {(mode === 'platform' || companyPassword) && (
             <label className="block space-y-2 text-sm font-medium text-foreground">
-              One-time code
+              Password
               <input
-                autoComplete="one-time-code"
-                className="w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 tracking-[0.3em] text-foreground outline-none transition focus:border-accent"
-                inputMode="numeric"
-                maxLength={6}
-                onChange={(event) =>
-                  setOtp(event.target.value.replace(/\D/g, ''))
-                }
-                pattern="[0-9]{6}"
+                autoComplete="current-password"
+                type="password"
                 required
-                value={otp}
+                value={password}
+                disabled={isSubmitting}
+                onChange={(event) => setPassword(event.target.value)}
+                className="w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-foreground outline-none transition focus:border-accent"
               />
             </label>
           )}
+
+          {mode === 'company' &&
+            !companyPassword &&
+            otpRequested &&
+            tenantOptions.length === 0 && (
+              <label className="block space-y-2 text-sm font-medium text-foreground">
+                One-time code
+                <input
+                  autoComplete="one-time-code"
+                  className="w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 tracking-[0.3em] text-foreground outline-none transition focus:border-accent"
+                  inputMode="numeric"
+                  maxLength={6}
+                  onChange={(event) =>
+                    setOtp(event.target.value.replace(/\D/g, ''))
+                  }
+                  pattern="[0-9]{6}"
+                  required
+                  value={otp}
+                />
+              </label>
+            )}
 
           {tenantOptions.length > 0 && (
             <fieldset className="space-y-2">
@@ -276,7 +339,10 @@ export function LoginForm() {
           )}
 
           {error && (
-            <p className="text-sm text-rose-700 dark:text-rose-300" role="alert">
+            <p
+              className="text-sm text-rose-700 dark:text-rose-300"
+              role="alert"
+            >
               {error}
             </p>
           )}
@@ -290,22 +356,47 @@ export function LoginForm() {
             <Button className="w-full justify-center" disabled={isSubmitting}>
               {isSubmitting
                 ? 'Please wait…'
-                : otpRequested
-                  ? 'Verify and sign in'
-                  : 'Send one-time code'}
+                : mode === 'platform' || companyPassword
+                  ? 'Sign in'
+                  : otpRequested
+                    ? 'Verify and sign in'
+                    : 'Send one-time code'}
             </Button>
           )}
 
-          {otpRequested && tenantOptions.length === 0 && (
-            <button
-              className="w-full text-center text-sm text-accent underline underline-offset-4 disabled:opacity-60"
-              disabled={isSubmitting}
-              onClick={() => void sendOtp()}
-              type="button"
-            >
-              Resend code
-            </button>
-          )}
+          {mode === 'company' &&
+            !invitationToken &&
+            tenantOptions.length === 0 && (
+              <button
+                type="button"
+                className="w-full text-center text-sm text-accent underline"
+                disabled={isSubmitting}
+                onClick={() => {
+                  setCompanyPassword(!companyPassword);
+                  setOtpRequested(false);
+                  setError('');
+                  setMessage('');
+                  setPassword('');
+                }}
+              >
+                {companyPassword
+                  ? 'Sign in with one-time code'
+                  : 'Sign in with password'}
+              </button>
+            )}
+          {mode === 'company' &&
+            !companyPassword &&
+            otpRequested &&
+            tenantOptions.length === 0 && (
+              <button
+                className="w-full text-center text-sm text-accent underline underline-offset-4 disabled:opacity-60"
+                disabled={isSubmitting}
+                onClick={() => void sendOtp()}
+                type="button"
+              >
+                Resend code
+              </button>
+            )}
         </form>
 
         <p className="mt-6 text-xs leading-5 text-muted">

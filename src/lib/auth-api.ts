@@ -64,6 +64,23 @@ export async function signInWithEmailOtp(
   });
 }
 
+export async function signInWithPassword(
+  email: string,
+  password: string,
+  company = false,
+  tenantSlug?: string,
+): Promise<void> {
+  await apiRequest('/auth/sign-in/email', {
+    method: 'POST',
+    headers: company ? { 'x-humora-auth-scope': 'company' } : {},
+    body: JSON.stringify({
+      email,
+      password,
+      ...(tenantSlug ? { tenantSlug } : {}),
+    }),
+  });
+}
+
 export async function getTenantSelectionOptions(): Promise<
   TenantSelectionOption[]
 > {

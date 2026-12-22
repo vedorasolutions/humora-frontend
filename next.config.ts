@@ -4,7 +4,7 @@ import type { NextConfig } from 'next';
 
 // Forward browser API requests through the frontend origin so session cookies
 // work when the frontend and backend are hosted on different sites.
-const path = resolve(process.cwd(), '../backend/.env');
+const path = resolve(process.cwd(), '../humora-backend/.env');
 const apiUrl =
   process.env.NEXT_PUBLIC_API_URL ||
   (existsSync(path)

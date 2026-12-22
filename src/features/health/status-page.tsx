@@ -18,7 +18,7 @@ function StatusIndicator({
   detail,
 }: {
   label: string;
-  status: 'loading' | 'connected' | 'unavailable';
+  status: 'loading' | 'connected' | 'unavailable' | 'disabled';
   detail?: string;
 }) {
   const color =
@@ -26,7 +26,9 @@ function StatusIndicator({
       ? 'bg-emerald-400'
       : status === 'unavailable'
         ? 'bg-rose-400'
-        : 'bg-amber-300';
+        : status === 'disabled'
+          ? 'bg-slate-400'
+          : 'bg-amber-300';
 
   return (
     <div className="flex items-center justify-between gap-4 border-b border-border py-4 last:border-b-0">
@@ -39,7 +41,9 @@ function StatusIndicator({
           ? 'Checking…'
           : status === 'connected'
             ? 'Connected'
-            : (detail ?? 'Unavailable')}
+            : status === 'disabled'
+              ? 'Disabled'
+              : (detail ?? 'Unavailable')}
       </span>
     </div>
   );
@@ -138,7 +142,9 @@ export function StatusPage() {
                 ? 'loading'
                 : readiness?.dependencies.redis === 'up'
                   ? 'connected'
-                  : 'unavailable'
+                  : readiness?.dependencies.redis === 'disabled'
+                    ? 'disabled'
+                    : 'unavailable'
             }
             detail={readyUnavailable ? 'Health check unavailable' : undefined}
           />
