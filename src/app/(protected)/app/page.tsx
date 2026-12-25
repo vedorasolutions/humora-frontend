@@ -1,4 +1,10 @@
 'use client';
+import { PageHeader } from '@/components/ui/workspace';
+import { buttonVariants } from '@/components/ui/button';
+import {
+  SetupReadiness,
+  InboxTasks,
+} from '@/features/workspace/functional-areas';
 import { useLeave } from '@/features/people/leave';
 import { useContext, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -14,11 +20,7 @@ import {
 } from 'lucide-react';
 import { getSession } from '@/lib/auth-api';
 import { apiRequest } from '@/lib/api-client';
-import {
-  navigation,
-  WorkspaceContext,
-  useAccess,
-} from '@/features/workspace/navigation';
+import { WorkspaceContext, useAccess } from '@/features/workspace/navigation';
 import { DonutChart, Metric } from '@/features/people/analytics';
 import { DashboardHolidays } from '@/features/people/schedule';
 import Link from 'next/link';
@@ -41,14 +43,14 @@ function Summary({
   children: React.ReactNode;
 }) {
   return (
-    <article className="panel relative min-h-29">
+    <article className="workspace-metric relative min-h-29">
       <div className="flex items-center justify-between gap-1 text-[13px] font-medium">
         {label}
-        <span className="metric-icon shrink-0">
+        <span className="workflow-icon !size-9">
           <Icon size={16} />
         </span>
       </div>
-      <strong className="neon-heading my-2 block text-3xl font-semibold tracking-tight tabular-nums">
+      <strong className="my-3 block text-3xl font-semibold tracking-tight tabular-nums">
         {value.toLocaleString()}
       </strong>
       <div className="text-xs text-muted">{children}</div>
@@ -215,9 +217,8 @@ export default function Dashboard() {
   });
   const workspace = useContext(WorkspaceContext);
   const period = useWorkspacePeriod();
-  const items = navigation(workspace.permissions);
   const can = useAccess();
-  const overview = items.some((i) => i.href === '/app/reports');
+  const overview = can('employees.read');
   const approvals = can('leave.approve');
   const hr = can('leave.manage');
   const leave = useLeave('admin', false, overview && hr).data;
@@ -246,23 +247,22 @@ export default function Dashboard() {
     ).length ?? 0;
   return (
     <main className="space-y-4">
-      {!overview && <h1 className="sr-only">Dashboard</h1>}
+      <PageHeader
+        title={overview ? 'Workforce overview' : 'Home'}
+        icon="home"
+        subtitle={workspace.companyName + ' · ' + periodLabel(period)}
+      >
+        {overview && (
+          <Link
+            href="/app/reports"
+            className={buttonVariants({ variant: 'outline' })}
+          >
+            View reports <ArrowUpRight size={15} />
+          </Link>
+        )}
+      </PageHeader>
       {overview && (
         <>
-          <header className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h1 className="text-xl font-semibold">Workforce overview</h1>
-              <p className="mt-1 text-sm text-muted">
-                {workspace.companyName} · {periodLabel(period)}
-              </p>
-            </div>
-            <Link
-              href="/app/reports"
-              className="flex items-center gap-1.5 text-sm text-accent"
-            >
-              View reports <ArrowUpRight size={15} />
-            </Link>
-          </header>
           {headcount.isPending && (
             <p role="status">Loading employee counts...</p>
           )}
@@ -336,6 +336,22 @@ export default function Dashboard() {
             {can('members.read') && data && <Activity id={data.session.id} />}
           </div>
         </>
+      )}
+      {[
+        'salary.approve',
+        'formulas.approve',
+        'documents.verify',
+        'attendance.approve',
+        'payroll.approve',
+        'payroll.finalize',
+        'payroll.review_adjustment',
+        'payroll.verify_statutory',
+        'payroll.payslip_review',
+        'payroll.payslip_publish',
+        'payroll.review_reversal',
+      ].some(can) && <InboxTasks summary />}
+      {can('organization.manage') && can('branches.manage') && (
+        <SetupReadiness compact />
       )}
       {!overview && <EmployeeOverview />}
       {can('members.read') && data ? (

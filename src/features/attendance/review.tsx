@@ -161,9 +161,8 @@ type Preview = {
   review: Review | null;
   workflow: Workflow | null;
 };
-const field =
-  'w-full rounded-md border border-border bg-background px-3 py-2 text-sm';
-const panel = 'rounded-xl border border-border bg-card p-5 space-y-4';
+const field = 'workspace-input w-full';
+const panel = 'workspace-form space-y-4';
 const dateOnly = (value: string) => value.slice(0, 10);
 const statuses: Record<string, string> = {
   PENDING: 'Pending punches',
@@ -385,7 +384,7 @@ export function DailyVerification({
         </div>
         {list.isLoading && <p>Loading daily records…</p>}
         {list.isError && <p role="alert">{list.error.message}</p>}
-        <div className="overflow-auto rounded-lg border">
+        <div className="workspace-table overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-surface-raised">
               <tr>
@@ -669,7 +668,7 @@ export function ApprovalHierarchy({
       )}
       <section className={panel}>
         <h2 className="font-semibold">Effective-dated hierarchies</h2>
-        <div className="overflow-auto">
+        <div className="workspace-table overflow-x-auto">
           <table className="w-full text-sm text-left">
             <thead className="bg-surface-raised">
               <tr>
@@ -797,16 +796,20 @@ export function MonthlyReview({
   data,
   busy,
   save,
+  initialMonth,
+  initialReviewId,
 }: {
   data: Context;
   busy: boolean;
   save: Save;
+  initialMonth?: string;
+  initialReviewId?: string;
 }) {
   const access = useAccess();
-  const [month, setMonth] = useState(data.today.slice(0, 7)),
+  const [month, setMonth] = useState(initialMonth ?? data.today.slice(0, 7)),
     [page, setPage] = useState(1),
     [employeeId, setEmployeeId] = useState(''),
-    [reviewId, setReviewId] = useState(''),
+    [reviewId, setReviewId] = useState(initialReviewId ?? ''),
     [picked, setPicked] = useState<Record<string, number>>({}),
     [reason, setReason] = useState('');
   const list = useQuery({
@@ -923,7 +926,7 @@ export function MonthlyReview({
         </div>
         {list.isLoading && <p>Loading review queue…</p>}
         {list.isError && <p role="alert">{list.error.message}</p>}
-        <div className="overflow-auto rounded-lg border">
+        <div className="workspace-table overflow-x-auto">
           <table className="w-full text-sm text-left">
             <thead className="bg-surface-raised">
               <tr>

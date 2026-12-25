@@ -1,4 +1,5 @@
 'use client';
+import { PayrollOutputs } from '@/features/payroll-outputs/outputs';
 import { useState } from 'react';
 import { PageHeader } from '@/components/ui/workspace';
 import { Button } from '@/components/ui/button';
@@ -35,7 +36,7 @@ const categories: Record<string, Record<string, string>> = {
     unassigned: 'Unassigned approvals',
   },
 };
-export default function Reports() {
+function PeopleReports() {
   const can = useAccess();
   const [category, open] = useState('Employees');
   const [name, select] = useState('register');
@@ -53,10 +54,6 @@ export default function Reports() {
     );
   return (
     <main>
-      <PageHeader
-        title="Reports"
-        subtitle="Employee, leave, document and approval analytics"
-      />
       <Tabs
         items={permitted}
         active={category}
@@ -204,7 +201,7 @@ function Results({ name }: { name: string }) {
               metric={name === 'utilization' ? 'Used' : 'Count'}
             />
           )}
-          <div className="overflow-x-auto">
+          <div className="workspace-table overflow-x-auto">
             <table className="w-full whitespace-nowrap text-left">
               <thead>
                 <tr>
@@ -262,5 +259,35 @@ function Results({ name }: { name: string }) {
         </>
       )}
     </>
+  );
+}
+
+export default function Reports() {
+  const can = useAccess();
+  const people = can('employees.read');
+  const payroll = can('payroll.reports') || can('payroll.bank_export');
+  const [group, setGroup] = useState(people ? 'People' : 'Payroll');
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        title="Reports"
+        icon="reports"
+        subtitle="Explore workforce, leave, document and payroll reports available to your account."
+      />
+      {people && payroll && (
+        <Tabs
+          items={['People', 'Payroll']}
+          active={group}
+          onChange={setGroup}
+        />
+      )}
+      {group === 'People' && people ? (
+        <PeopleReports />
+      ) : payroll ? (
+        <PayrollOutputs fixedSection="reports" />
+      ) : (
+        <p>Report access unavailable.</p>
+      )}
+    </div>
   );
 }

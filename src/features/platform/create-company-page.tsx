@@ -1,4 +1,5 @@
 'use client';
+import { PageHeader } from '@/components/ui/workspace';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -231,6 +232,77 @@ const placeholders: Partial<Record<Field, string>> = {
   msme: 'MSME registration number',
 };
 
+type PaymentProof = {
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  razorpaySignature: string;
+};
+type PaymentOrder = {
+  orderId: string;
+  amount: number;
+  currency: string;
+  key: string;
+};
+type RazorpayOptions = {
+  key: string;
+  amount: number;
+  currency: string;
+  order_id: string;
+  name: string;
+  description: string;
+  prefill: { name: string; email: string; contact: string };
+  handler: (result: {
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+  }) => void;
+  modal: { ondismiss: () => void };
+};
+async function openCheckout(
+  order: PaymentOrder,
+  form: typeof initial,
+): Promise<PaymentProof> {
+  const checkoutWindow = window as Window & {
+    Razorpay?: new (options: RazorpayOptions) => { open(): void };
+  };
+  if (!checkoutWindow.Razorpay) {
+    await new Promise<void>((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.onload = () => resolve();
+      script.onerror = () => {
+        script.remove();
+        reject(new Error('Unable to load Razorpay Checkout.'));
+      };
+      document.head.appendChild(script);
+    });
+  }
+  const Razorpay = checkoutWindow.Razorpay;
+  if (!Razorpay) throw new Error('Razorpay Checkout is unavailable.');
+  return new Promise((resolve, reject) => {
+    new Razorpay({
+      key: order.key,
+      amount: order.amount,
+      currency: order.currency,
+      order_id: order.orderId,
+      name: 'Humora',
+      description: 'Company subscription',
+      prefill: {
+        name: form.adminName,
+        email: form.adminEmail,
+        contact: form.adminMobile,
+      },
+      handler: (result) =>
+        resolve({
+          razorpayOrderId: result.razorpay_order_id,
+          razorpayPaymentId: result.razorpay_payment_id,
+          razorpaySignature: result.razorpay_signature,
+        }),
+      modal: { ondismiss: () => reject(new Error('Payment checkout closed.')) },
+    }).open();
+  });
+}
+
 export function CreateCompanyPage() {
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -241,20 +313,51 @@ export function CreateCompanyPage() {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [plan, setPlan] = useState('FREE');
+  const [billingCycle, setBillingCycle] = useState('MONTHLY');
+  const [employeeCount, setEmployeeCount] = useState(10);
+  const [paymentProof, setPaymentProof] = useState<PaymentProof | null>(null);
+  const [paymentOrder, setPaymentOrder] = useState<PaymentOrder | null>(null);
+  const blocks = Math.ceil(employeeCount / 10);
+  const price =
+    plan === 'STANDARD'
+      ? billingCycle === 'MONTHLY'
+        ? 2000
+        : 22000
+      : billingCycle === 'MONTHLY'
+        ? 3000
+        : 30000;
   const [error, setError] = useState('');
   const [showPasswords, setShowPasswords] = useState(false);
   const createCompany = useMutation({
-    mutationFn: () =>
-      apiRequest('/platform-admin/companies', {
+    mutationFn: async () => {
+      const payload = {
+        ...form,
+        verificationChannel: channel,
+        otp,
+        password,
+        plan,
+        ...(plan === 'FREE' ? {} : { billingCycle, employeeCount }),
+      };
+      let proof = paymentProof;
+      if (plan !== 'FREE' && !proof) {
+        const order =
+          paymentOrder ??
+          (await apiRequest<PaymentOrder>(
+            '/platform-admin/companies/payment-order',
+            {
+              method: 'POST',
+              body: JSON.stringify(payload),
+            },
+          ));
+        setPaymentOrder(order);
+        proof = await openCheckout(order, form);
+        setPaymentProof(proof);
+      }
+      return apiRequest('/platform-admin/companies', {
         method: 'POST',
-        body: JSON.stringify({
-          ...form,
-          verificationChannel: channel,
-          otp,
-          password,
-          plan,
-        }),
-      }),
+        body: JSON.stringify({ ...payload, ...proof }),
+      });
+    },
     onSuccess: async () => {
       toast.success('Company and admin account created.');
       await queryClient.invalidateQueries({
@@ -276,10 +379,6 @@ export function CreateCompanyPage() {
       return;
     }
     if (step === 6) {
-      if (plan !== 'FREE') {
-        setError('Payment gateway setup is pending for this plan.');
-        return;
-      }
       createCompany.mutate();
       return;
     }
@@ -287,7 +386,7 @@ export function CreateCompanyPage() {
   }
   return (
     <main className="mx-auto max-w-6xl space-y-6 pb-8">
-      <header className="space-y-3">
+      <div className="space-y-3">
         <Link
           href="/platform/companies"
           className="inline-flex items-center gap-2 text-sm text-muted transition-colors hover:text-accent"
@@ -295,20 +394,12 @@ export function CreateCompanyPage() {
           <ArrowLeft className="size-4" aria-hidden="true" />
           Companies
         </Link>
-        <div className="flex items-center gap-4">
-          <div className="grid size-12 shrink-0 place-items-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
-            <Building2 className="size-6" aria-hidden="true" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-              Create company
-            </h1>
-            <p className="mt-1 text-sm text-muted">
-              Set up a company workspace and its administrator account.
-            </p>
-          </div>
-        </div>
-      </header>
+        <PageHeader
+          title="Create company"
+          icon="company"
+          subtitle="Set up a company workspace and its administrator account."
+        />
+      </div>
       <div className="grid items-start gap-5 lg:grid-cols-[240px_minmax(0,1fr)]">
         <aside className="rounded-2xl border border-border bg-surface p-4 lg:sticky lg:top-4">
           <div className="flex items-center justify-between gap-3 text-sm font-medium">
@@ -580,7 +671,10 @@ export function CreateCompanyPage() {
               </div>
             )}
             {step === 6 && (
-              <fieldset className="grid gap-3">
+              <fieldset
+                disabled={createCompany.isPending || !!paymentProof}
+                className="grid gap-3"
+              >
                 <legend className="sr-only">Subscription plan</legend>
                 {['FREE', 'STANDARD', 'PREMIUM'].map((option) => (
                   <label
@@ -593,6 +687,7 @@ export function CreateCompanyPage() {
                       checked={plan === option}
                       onChange={() => {
                         setPlan(option);
+                        setPaymentOrder(null);
                         setError('');
                       }}
                     />
@@ -603,7 +698,9 @@ export function CreateCompanyPage() {
                       <span className="block text-sm text-muted">
                         {option === 'FREE'
                           ? 'Get started for free'
-                          : 'Payment setup pending'}
+                          : option === 'STANDARD'
+                            ? '₹2,000 monthly / ₹22,000 annually per 10 employees'
+                            : '₹3,000 monthly / ₹30,000 annually per 10 employees'}
                       </span>
                     </span>
                     <CreditCard
@@ -612,6 +709,46 @@ export function CreateCompanyPage() {
                     />
                   </label>
                 ))}
+                {plan !== 'FREE' && (
+                  <div className="grid gap-4 rounded-xl border border-border p-4">
+                    <label className="grid gap-2 text-sm font-medium">
+                      Billing cycle
+                      <select
+                        className={fieldClass}
+                        value={billingCycle}
+                        onChange={(event) => {
+                          setBillingCycle(event.target.value);
+                          setPaymentOrder(null);
+                        }}
+                      >
+                        <option value="MONTHLY">Monthly</option>
+                        <option value="ANNUAL">Annual</option>
+                      </select>
+                    </label>
+                    <label className="grid gap-2 text-sm font-medium">
+                      Employees
+                      <input
+                        className={fieldClass}
+                        type="number"
+                        min={1}
+                        max={10000}
+                        required
+                        value={employeeCount || ''}
+                        onChange={(event) => {
+                          setEmployeeCount(Number(event.target.value));
+                          setPaymentOrder(null);
+                        }}
+                      />
+                    </label>
+                    <div className="flex items-center justify-between text-sm">
+                      <span>{blocks * 10} employee capacity</span>
+                      <strong>
+                        ₹{(blocks * price).toLocaleString('en-IN')} /{' '}
+                        {billingCycle === 'MONTHLY' ? 'month' : 'year'}
+                      </strong>
+                    </div>
+                  </div>
+                )}
               </fieldset>
             )}
             {error && (
@@ -634,9 +771,10 @@ export function CreateCompanyPage() {
                   <Button
                     type="button"
                     variant="outline"
-                    disabled={createCompany.isPending}
+                    disabled={createCompany.isPending || !!paymentProof}
                     onClick={() => {
                       setStep(step - 1);
+                      setPaymentOrder(null);
                       setError('');
                     }}
                   >
@@ -651,7 +789,9 @@ export function CreateCompanyPage() {
                       : step === 6
                         ? plan === 'FREE'
                           ? 'Create company'
-                          : 'Proceed to payment'
+                          : paymentProof
+                            ? 'Retry verification'
+                            : 'Proceed to payment'
                         : 'Continue'}
                   {step < 6 && (
                     <ArrowRight className="size-4" aria-hidden="true" />

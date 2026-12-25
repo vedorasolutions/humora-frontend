@@ -29,12 +29,12 @@ export function Tabs({
   onChange: (t: string) => void;
 }) {
   return (
-    <nav className="panel mb-5 flex flex-wrap gap-1 !p-2">
+    <nav className="workspace-tabs mb-5">
       {items.map((t) => (
         <button
           key={t}
           aria-pressed={active === t}
-          className="rounded-md px-3 py-2 text-sm text-muted hover:bg-surface-raised aria-pressed:bg-accent/10 aria-pressed:text-accent"
+          className="workspace-tab"
           onClick={() => onChange(t)}
         >
           {t}

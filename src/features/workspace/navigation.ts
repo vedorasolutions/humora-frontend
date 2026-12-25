@@ -15,6 +15,7 @@ import { createContext, useContext } from 'react';
 export interface Workspace {
   companyName: string;
   companyStatus?: string;
+  hasReports?: boolean;
   permissions: string[];
 }
 export const WorkspaceContext = createContext<Workspace>({
@@ -26,7 +27,7 @@ export function useAccess() {
   return (permission: string) => permissions.includes('tenant.' + permission);
 }
 
-export function navigation(permissions: string[]) {
+export function navigation(permissions: string[], hasReports = false) {
   const has = (permission: string) =>
     permissions.includes('tenant.' + permission);
   const people = has('members.read');
@@ -37,7 +38,7 @@ export function navigation(permissions: string[]) {
     has('branches.manage') ||
     has('roles.read');
   return [
-    { href: '/app', title: 'Dashboard', icon: LayoutDashboard, visible: true },
+    { href: '/app', title: 'Home', icon: LayoutDashboard, visible: true },
     {
       href: '/app/organization',
       title: 'Organization',
@@ -60,7 +61,7 @@ export function navigation(permissions: string[]) {
     },
     {
       href: '/app/self-service',
-      title: 'Self Service',
+      title: 'My Space',
       icon: UserRound,
       visible: true,
       description:
@@ -70,7 +71,11 @@ export function navigation(permissions: string[]) {
       href: '/app/team',
       title: 'My Team',
       icon: Network,
-      visible: true,
+      visible:
+        hasReports ||
+        has('members.read') ||
+        has('employees.read') ||
+        has('leave.approve'),
       description: 'See your team roster and availability.',
     },
     {
@@ -82,7 +87,7 @@ export function navigation(permissions: string[]) {
     },
     {
       href: '/app/approvals',
-      title: 'Approvals',
+      title: 'Inbox',
       icon: ListChecks,
       visible: true,
       description: 'Review requests awaiting your decision.',
@@ -91,7 +96,7 @@ export function navigation(permissions: string[]) {
       href: '/app/reports',
       title: 'Reports',
       icon: ChartColumn,
-      visible: overview,
+      visible: overview || has('payroll.reports') || has('payroll.bank_export'),
       description: 'Explore employee, leave, document and approval reports.',
     },
     {
@@ -127,6 +132,72 @@ export function navigation(permissions: string[]) {
       icon: CalendarDays,
       visible: has('attendance.read'),
     },
+    {
+      href: '/app/people',
+      title: 'People',
+      icon: Users,
+      visible:
+        overview ||
+        hasReports ||
+        has('documents.read') ||
+        has('members.read') ||
+        has('leave.approve') ||
+        has('salary.read'),
+    },
+    {
+      href: '/app/time-leave',
+      title: 'Time & Leave',
+      icon: CalendarDays,
+      visible: true,
+    },
+    {
+      href: '/app/settings',
+      title: 'Settings',
+      icon: Settings,
+      visible:
+        admin ||
+        has('organization.manage') ||
+        has('formulas.read') ||
+        has('salary.read') ||
+        has('attendance.manage') ||
+        has('leave.manage') ||
+        has('payroll.read') ||
+        has('documents.configure'),
+    },
     { href: '/admin', title: 'Administration', icon: Settings, visible: admin },
   ].filter((item) => item.visible);
+}
+
+export const functionalGroups = [
+  { href: '/app', children: [] },
+  { href: '/app/self-service', children: [] },
+  {
+    href: '/app/people',
+    children: ['/app/employees', '/app/team', '/app/documents'],
+  },
+  { href: '/app/time-leave', children: ['/app/leave', '/app/attendance'] },
+  { href: '/app/payroll', children: ['/app/payroll-outputs'] },
+  { href: '/app/approvals', children: [] },
+  { href: '/app/reports', children: [] },
+  {
+    href: '/app/settings',
+    children: [
+      '/app/organization',
+      '/admin',
+      '/app/formulas',
+      '/app/salary-setup',
+    ],
+  },
+];
+
+export function functionalNavigation(
+  permissions: string[],
+  hasReports = false,
+) {
+  const items = navigation(permissions, hasReports);
+  return functionalGroups.flatMap((group) => {
+    const entry = items.find((item) => item.href === group.href);
+    if (entry) return [{ ...entry, children: group.children }];
+    return [];
+  });
 }

@@ -1,37 +1,136 @@
 'use client';
 import { useRef, useState } from 'react';
 import { Button } from './button';
+import {
+  LayoutDashboard,
+  Users,
+  UserRound,
+  CalendarDays,
+  Clock3,
+  Wallet,
+  Settings2,
+  Building2,
+  FileText,
+  ListChecks,
+  ChartColumn,
+  Network,
+  ShieldCheck,
+  Calculator,
+  UserPlus,
+  Search,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react';
+const pageIcons = {
+  home: LayoutDashboard,
+  people: Users,
+  personal: UserRound,
+  leave: CalendarDays,
+  attendance: Clock3,
+  payroll: Wallet,
+  settings: Settings2,
+  company: Building2,
+  documents: FileText,
+  inbox: ListChecks,
+  reports: ChartColumn,
+  team: Network,
+  access: ShieldCheck,
+  formulas: Calculator,
+  onboarding: UserPlus,
+};
 export function PageHeader({
   title,
   subtitle,
+  icon = 'home',
   children,
+  compact = false,
 }: {
   title: string;
   subtitle?: string;
+  icon?: keyof typeof pageIcons;
   children?: React.ReactNode;
+  compact?: boolean;
 }) {
+  const Icon = pageIcons[icon];
   return (
-    <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 className="neon-heading text-2xl font-semibold tracking-tight">
-          {title}
-        </h1>
-        {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
+    <header
+      className={
+        compact ? 'workspace-section-header mb-4' : 'workspace-banner mb-5'
+      }
+    >
+      <div className="flex min-w-0 items-center gap-4">
+        <span className={compact ? 'workflow-icon' : 'workspace-banner-icon'}>
+          <Icon size={compact ? 22 : 32} strokeWidth={1.65} aria-hidden />
+        </span>
+        <div className="min-w-0">
+          {compact ? (
+            <h2 className="!text-xl font-semibold tracking-tight">{title}</h2>
+          ) : (
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+              {title}
+            </h1>
+          )}
+          {subtitle && (
+            <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted">
+              {subtitle}
+            </p>
+          )}
+        </div>
       </div>
-      {children}
+      {children && (
+        <div className="flex flex-wrap items-center gap-2">{children}</div>
+      )}
     </header>
   );
 }
+export function MetricCard({
+  label,
+  value,
+  detail,
+  icon,
+}: {
+  label: string;
+  value: number | string;
+  detail?: string;
+  icon: React.ReactNode;
+}) {
+  return (
+    <article className="workspace-metric">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-medium text-muted sm:text-sm">{label}</p>
+        <span className="workflow-icon !size-9">{icon}</span>
+      </div>
+      <p className="mt-4 text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
+        {value}
+      </p>
+      {detail && <p className="mt-1 text-xs text-muted">{detail}</p>}
+    </article>
+  );
+}
 export function StatusBadge({ status }: { status: string }) {
+  const normalized = status.toUpperCase();
+  const tone = [
+    'ACTIVE',
+    'VERIFIED',
+    'APPROVED',
+    'COMPLETED',
+    'PUBLISHED',
+    'LOCKED',
+    'FINALIZED',
+  ].includes(normalized)
+    ? 'bg-emerald-400/10 text-emerald-700 dark:text-emerald-300'
+    : ['REJECTED', 'REVOKED', 'SUSPENDED', 'SEPARATED', 'INVALIDATED'].includes(
+          normalized,
+        )
+      ? 'bg-rose-400/10 text-rose-700 dark:text-rose-300'
+      : ['DRAFT', 'INACTIVE', 'ARCHIVED', 'CANCELLED'].includes(normalized)
+        ? 'bg-surface-raised text-muted'
+        : 'bg-amber-400/10 text-amber-700 dark:text-amber-300';
   return (
     <span
       className={
-        'rounded-full px-2.5 py-1 text-xs font-medium capitalize ' +
-        (['ACTIVE', 'VERIFIED', 'APPROVED', 'COMPLETED'].includes(
-          status.toUpperCase(),
-        )
-          ? 'bg-emerald-400/10 text-emerald-700 dark:text-emerald-300'
-          : 'bg-amber-400/10 text-amber-700 dark:text-amber-300')
+        'inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ' +
+        tone
       }
     >
       {status.toLowerCase()}
@@ -62,9 +161,9 @@ export function ConfirmButton({
       <dialog
         aria-label={label}
         ref={ref}
-        className="m-auto w-96 rounded-xl p-6 text-foreground backdrop:bg-sidebar/40"
+        className="m-auto w-[min(92vw,24rem)] rounded-2xl border border-border bg-surface p-6 text-foreground shadow-xl backdrop:bg-sidebar/40"
       >
-        <p className="mb-5 break-words">{message}</p>
+        <p className="mb-5 break-words text-sm leading-relaxed">{message}</p>
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={() => ref.current?.close()}>
             Cancel
@@ -99,17 +198,24 @@ export function useList<T>(
     rows: filtered.slice(page * 10, page * 10 + 10),
     controls: (
       <div className="my-3 flex flex-wrap items-center gap-2 text-sm">
-        <input
-          type="search"
-          className="field"
-          placeholder={placeholder}
-          aria-label={placeholder}
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setIndex(0);
-          }}
-        />
+        <div className="relative w-full sm:w-auto">
+          <Search
+            size={16}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+            aria-hidden
+          />
+          <input
+            type="search"
+            className="field w-full !pl-9 sm:w-64"
+            placeholder={placeholder}
+            aria-label={placeholder}
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setIndex(0);
+            }}
+          />
+        </div>
         {pages > 1 && (
           <>
             <Button
@@ -117,15 +223,17 @@ export function useList<T>(
               disabled={!page}
               onClick={() => setIndex(page - 1)}
             >
-              Previous
+              <ChevronLeft size={15} /> Previous
             </Button>
-            {page + 1} / {pages}
+            <span className="rounded-lg border border-border bg-surface-raised px-3 py-2 tabular-nums text-muted">
+              {page + 1} / {pages}
+            </span>
             <Button
               variant="outline"
               disabled={page + 1 >= pages}
               onClick={() => setIndex(page + 1)}
             >
-              Next
+              Next <ChevronRight size={15} />
             </Button>
           </>
         )}

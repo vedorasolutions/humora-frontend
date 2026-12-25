@@ -1,4 +1,5 @@
 'use client';
+import { PageHeader } from '@/components/ui/workspace';
 import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api-client';
@@ -52,7 +53,7 @@ type Report = {
   finalizedCount: number;
   excludedBankCount?: number;
 };
-const field = 'border rounded p-2 bg-background';
+const field = 'workspace-input';
 const reports = [
   ['register', 'Monthly salary register'],
   ['summary', 'Payroll summary'],
@@ -68,52 +69,84 @@ const reports = [
   ['statutory-summary', 'Statutory contribution summary'],
   ['bank', 'Bank transfer statement'],
 ];
-export function PayrollOutputs() {
+export function PayrollOutputs({
+  initialSection,
+  initialPeriod = '',
+  fixedSection,
+  fixedPeriod,
+}: {
+  initialSection?: string;
+  initialPeriod?: string;
+  fixedSection?: 'reports' | 'branding' | 'payslips';
+  fixedPeriod?: string;
+} = {}) {
   const has = useAccess(),
-    [period, setPeriod] = useState(''),
+    [chosenPeriod, setPeriod] = useState(initialPeriod),
     [section, setSection] = useState(
-      has('payroll.read') ? 'payslips' : 'reports',
+      fixedSection ??
+        (initialSection === 'branding' && has('payroll.read')
+          ? 'branding'
+          : initialSection === 'reports' &&
+              (has('payroll.reports') || has('payroll.bank_export'))
+            ? 'reports'
+            : has('payroll.read')
+              ? 'payslips'
+              : 'reports'),
     );
+  const period = fixedPeriod ?? chosenPeriod;
   const periods = useQuery({
     queryKey: ['payroll-output-periods', selected?.company],
     queryFn: () => apiRequest<Period[]>('/payroll/outputs/periods'),
+    enabled: !fixedPeriod && section !== 'branding',
   });
   return (
-    <main className="space-y-5">
-      <header>
-        <h1 className="text-2xl font-semibold">Payroll outputs</h1>
-        <p className="text-sm text-muted-foreground">
-          Payslips and reports from finalized payroll.
-        </p>
-      </header>
-      <nav className="flex gap-2 flex-wrap">
-        {has('payroll.read') && (
-          <Button
-            variant={section === 'payslips' ? 'default' : 'outline'}
-            onClick={() => setSection('payslips')}
-          >
-            Payslips
-          </Button>
-        )}
-        {(has('payroll.reports') || has('payroll.bank_export')) && (
-          <Button
-            variant={section === 'reports' ? 'default' : 'outline'}
-            onClick={() => setSection('reports')}
-          >
-            Registers & reports
-          </Button>
-        )}
-        {has('payroll.read') && (
-          <Button
-            variant={section === 'branding' ? 'default' : 'outline'}
-            onClick={() => setSection('branding')}
-          >
-            Branding
-          </Button>
-        )}
-      </nav>
+    <section className="space-y-5">
+      <PageHeader
+        title={
+          section === 'reports'
+            ? 'Payroll reports'
+            : section === 'branding'
+              ? 'Payslip branding'
+              : 'Payslips'
+        }
+        icon={section === 'reports' ? 'reports' : 'payroll'}
+        subtitle={
+          section === 'branding'
+            ? 'Configure company details and payslip presentation.'
+            : 'Review outputs from finalized payroll.'
+        }
+        compact={!!fixedPeriod || fixedSection === 'reports'}
+      />
+      {!fixedSection && (
+        <nav className="workspace-tabs">
+          {has('payroll.read') && (
+            <Button
+              variant={section === 'payslips' ? 'default' : 'outline'}
+              onClick={() => setSection('payslips')}
+            >
+              Payslips
+            </Button>
+          )}
+          {(has('payroll.reports') || has('payroll.bank_export')) && (
+            <Button
+              variant={section === 'reports' ? 'default' : 'outline'}
+              onClick={() => setSection('reports')}
+            >
+              Registers & reports
+            </Button>
+          )}
+          {has('payroll.read') && (
+            <Button
+              variant={section === 'branding' ? 'default' : 'outline'}
+              onClick={() => setSection('branding')}
+            >
+              Branding
+            </Button>
+          )}
+        </nav>
+      )}
       {periods.error && <p role="alert">{periods.error.message}</p>}
-      {section !== 'branding' && (
+      {section !== 'branding' && !fixedPeriod && (
         <label className="block">
           Payroll period{' '}
           <select
@@ -131,11 +164,14 @@ export function PayrollOutputs() {
         </label>
       )}
       {section === 'branding' && <Branding />}
-      {section === 'payslips' && period && (
+      {section === 'payslips' && has('payroll.read') && period && (
         <Payslips key={period} period={period} />
       )}
-      {section === 'reports' && <Reports key={period} period={period} />}
-    </main>
+      {section === 'reports' &&
+        (has('payroll.reports') || has('payroll.bank_export')) && (
+          <Reports key={period} period={period} />
+        )}
+    </section>
   );
 }
 function Branding() {
@@ -177,7 +213,7 @@ function Branding() {
     }
   }
   return (
-    <section className="space-y-4 border rounded-lg p-4">
+    <section className="workspace-form space-y-4">
       <h2 className="text-lg font-semibold">Payslip branding</h2>
       {q.error && <p role="alert">{q.error.message}</p>}
       {has('payroll.payslip_manage') && (
@@ -364,7 +400,7 @@ function Payslips({ period }: { period: string }) {
           placeholder="Reason for review, rejection or publication"
         />
       </label>
-      <div className="overflow-auto border rounded">
+      <div className="workspace-table overflow-x-auto">
         <table className="w-full text-sm text-left">
           <thead className="bg-surface-raised">
             <tr>
@@ -684,7 +720,7 @@ function Reports({ period }: { period: string }) {
               ))}
             </div>
           )}
-          <div className="overflow-auto border rounded">
+          <div className="workspace-table overflow-x-auto">
             <table className="w-full text-sm text-left">
               <thead className="bg-surface-raised">
                 <tr>

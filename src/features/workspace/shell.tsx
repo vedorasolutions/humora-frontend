@@ -23,7 +23,12 @@ import { ThemeToggle } from '@/providers/theme-provider';
 import { getSession, signOut } from '@/lib/auth-api';
 import { selected, exitCompany } from '@/lib/company';
 import { apiRequest } from '@/lib/api-client';
-import { WorkspaceContext, type Workspace, navigation } from './navigation';
+import {
+  WorkspaceContext,
+  type Workspace,
+  navigation,
+  functionalNavigation,
+} from './navigation';
 import { PeriodPicker, currentMonth, WorkspacePeriodContext } from './month';
 
 export function useLogout() {
@@ -57,8 +62,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
     enabled: !!auth && !platform,
     refetchOnWindowFocus: true,
   });
+  const team = useQuery({
+    queryKey: ['organization', auth?.session.id, '/self-service/team'],
+    queryFn: () => apiRequest<{ rows?: unknown[] }>('/self-service/team'),
+    enabled: !!auth && !!context.data && !platform,
+    staleTime: 0,
+  });
   const logout = useLogout();
   if (!auth) return null;
+  const hasReports = !!team.data?.rows?.length;
   const items = platform
     ? [
         { title: 'Dashboard', href: '/platform', icon: LayoutDashboard },
@@ -70,8 +82,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
         },
       ]
     : context.data && !context.isError
-      ? navigation(context.data.permissions)
+      ? navigation(context.data.permissions, hasReports)
       : [];
+  const sidebarItems = platform
+    ? items
+    : context.data && !context.isError
+      ? functionalNavigation(context.data.permissions, hasReports)
+      : [];
+  const activeGroup = platform
+    ? undefined
+    : functionalNavigation(context.data?.permissions ?? [], hasReports).find(
+        (item) => item.href === path || item.children.includes(path),
+      );
   const current = items.find((item) => item.href === path);
   const results = items.filter((i) =>
     i.title.toLowerCase().includes(search.trim().toLowerCase()),
@@ -95,12 +117,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
           aria-label="Workspace"
           className="flex-1 space-y-0.5 overflow-y-auto px-3 py-4"
         >
-          {items.map(({ title, href, icon: Icon }) => (
+          {sidebarItems.map(({ title, href, icon: Icon }) => (
             <Link
               key={href}
               title={title}
               aria-label={title}
-              aria-current={path === href ? 'page' : undefined}
+              aria-current={
+                path === href || activeGroup?.href === href ? 'page' : undefined
+              }
               href={href}
               onClick={() => drawer.current?.close()}
               className={'nav-link ' + (compact ? 'justify-center' : '')}
@@ -221,16 +245,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
           <div className="min-w-0 flex-1">
             <p className="neon-heading truncate font-semibold tracking-tight sm:text-lg">
-              Welcome back, {auth.user.name.split(' ')[0]}!
+              <span className="hidden sm:inline">Welcome back, </span>
+              {auth.user.name.split(' ')[0]}
+              <span className="hidden sm:inline">!</span>
             </p>
             <p className="truncate text-xs text-muted">
-              {date.toLocaleDateString('en-US', {
-                weekday: 'short',
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-              })}{' '}
-              · {company}
+              <span className="hidden sm:inline">
+                {date.toLocaleDateString('en-US', {
+                  weekday: 'short',
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                })}{' '}
+                ·{' '}
+              </span>
+              {company}
             </p>
           </div>
           <details
@@ -292,8 +321,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <ChevronDown size={13} />
             </summary>
             <div className="popover right-0 mt-2 w-52">
-              {items
-                .filter((i) => i !== current)
+              {sidebarItems
+                .filter((i) => i.href !== current?.href)
                 .reverse()
                 .slice(0, 5)
                 .map((i) => (
@@ -339,6 +368,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </div>
             ) : !context.data ? (
               <p role="status">Loading workspace…</p>
+            ) : path === '/app/team' && team.isPending ? (
+              <p role="status">Checking team access…</p>
             ) : !current ? (
               <p role="alert">
                 This page is unavailable for your account.{' '}
@@ -347,16 +378,29 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 </Link>
               </p>
             ) : (
-              <WorkspaceContext.Provider value={context.data}>
+              <WorkspaceContext.Provider
+                value={{ ...context.data, hasReports }}
+              >
                 {path !== '/app' && (
                   <nav
                     aria-label="Breadcrumb"
                     className="mb-3 flex items-center gap-2 text-xs text-muted"
                   >
                     <Link href="/app" className="hover:text-accent">
-                      Dashboard
+                      Home
                     </Link>
                     <span aria-hidden="true">/</span>
+                    {activeGroup && activeGroup.href !== current.href && (
+                      <>
+                        <Link
+                          href={activeGroup.href}
+                          className="hover:text-accent"
+                        >
+                          {activeGroup.title}
+                        </Link>
+                        <span aria-hidden="true">/</span>
+                      </>
+                    )}
                     <span aria-current="page">{current.title}</span>
                   </nav>
                 )}

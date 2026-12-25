@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
+import { Eye, EyeOff } from 'lucide-react';
 import { ApiError } from '@/lib/api-client';
 import {
   getSession,
@@ -28,6 +29,7 @@ export function LoginForm() {
   const [email, setEmail] = useState('');
   const [companyPassword, setCompanyPassword] = useState(false);
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [otp, setOtp] = useState('');
   const [tenantOptions, setTenantOptions] = useState<TenantSelectionOption[]>(
     [],
@@ -215,16 +217,16 @@ export function LoginForm() {
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col justify-center px-6 py-10 sm:px-10 sm:py-16">
       <ThemeToggle className="absolute top-4 right-4" />
-      <header className="mb-7 text-center">
+      <header className="mb-7 mx-auto w-full max-w-md text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">
           Human resources platform
         </p>
-        <h1 className="brand-wordmark mt-3 text-4xl sm:text-6xl">
+        <h1 className="brand-wordmark mt-3 text-3xl sm:text-4xl">
           HUMORA <span className="text-secondary">HRMS</span>
         </h1>
       </header>
 
-      <section className="login-card mx-auto w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-lg shadow-primary/10 sm:p-8">
+      <section className="login-card workspace-form mx-auto w-full max-w-md !rounded-2xl !p-6 sm:!p-8">
         <p className="text-sm font-medium text-accent">Secure sign in</p>
         <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground">
           {mode === 'platform'
@@ -244,7 +246,7 @@ export function LoginForm() {
         </p>
 
         {!tenantSlug && !invitationToken && tenantOptions.length === 0 && (
-          <div className="mt-5 grid grid-cols-2 gap-2 rounded-lg border border-border bg-surface-raised p-1">
+          <div className="mt-5 grid grid-cols-2 gap-1 rounded-xl border border-border bg-surface-raised p-1.5">
             {(['company', 'platform'] as const).map((option) => (
               <button
                 key={option}
@@ -258,6 +260,7 @@ export function LoginForm() {
                   setOtpRequested(false);
                   setOtp('');
                   setPassword('');
+                  setShowPassword(false);
                   setEmail('');
                   setMessage('');
                   setError('');
@@ -285,15 +288,30 @@ export function LoginForm() {
           {(mode === 'platform' || companyPassword) && (
             <label className="block space-y-2 text-sm font-medium text-foreground">
               Password
-              <input
-                autoComplete="current-password"
-                type="password"
-                required
-                value={password}
-                disabled={isSubmitting}
-                onChange={(event) => setPassword(event.target.value)}
-                className="w-full rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-foreground outline-none transition focus:border-accent"
-              />
+              <div className="relative">
+                <input
+                  autoComplete="current-password"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  value={password}
+                  disabled={isSubmitting}
+                  onChange={(event) => setPassword(event.target.value)}
+                  className="w-full rounded-lg border border-border bg-surface-raised py-2.5 pl-3 pr-12 text-foreground outline-none transition focus:border-accent"
+                />
+                <button
+                  type="button"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  className="absolute inset-y-0 right-0 flex items-center rounded-r-lg px-3 text-muted hover:text-foreground focus-visible:outline-accent"
+                >
+                  {showPassword ? (
+                    <EyeOff className="size-5" />
+                  ) : (
+                    <Eye className="size-5" />
+                  )}
+                </button>
+              </div>
             </label>
           )}
 
@@ -377,6 +395,7 @@ export function LoginForm() {
                   setError('');
                   setMessage('');
                   setPassword('');
+                  setShowPassword(false);
                 }}
               >
                 {companyPassword

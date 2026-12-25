@@ -173,7 +173,7 @@ export function Table({
           ))}
         </select>
       </div>
-      <div className="overflow-x-auto">
+      <div className="workspace-table overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="text-muted">
             <tr>
@@ -296,7 +296,9 @@ function RequestFields({ rows }: { rows: Balance[] }) {
           {b.rule.min} to {b.rule.max} days / {b.rule.advance} days notice /{' '}
           {b.rule.back} days backdating
         </p>
-        {q.error && <p className="text-rose-700 dark:text-rose-300">{message(q.error)}</p>}
+        {q.error && (
+          <p className="text-rose-700 dark:text-rose-300">{message(q.error)}</p>
+        )}
       </div>
       <label className="sm:col-span-2">
         Reason
@@ -482,7 +484,17 @@ function Detail({
   );
 }
 
-export function Leave({ mode, initial }: { mode: Mode; initial?: string }) {
+export function Leave({
+  mode,
+  initial,
+  employeeId,
+  configurationOnly = false,
+}: {
+  mode: Mode;
+  initial?: string;
+  employeeId?: string;
+  configurationOnly?: boolean;
+}) {
   const [tab, open] = useState(initial ?? (mode === 'self' ? balances : apps));
   const [dialog, edit] = useState<Dialog | null>(null);
   const [month, pick] = useState<string | null>(null);
@@ -494,10 +506,9 @@ export function Leave({ mode, initial }: { mode: Mode; initial?: string }) {
     mine = d.employees[0]?.balances.filter((b) => b.type.active) ?? [];
   const queue = ['inbox', 'history', 'monitor'].includes(mode);
   const tabs = [
-    ...(d.manage ? [types, policies, assign] : []),
-    ...(d.manage || mode === 'self' ? [balances] : []),
-    apps,
-    calendar,
+    ...(d.manage && configurationOnly ? [types, policies, assign] : []),
+    ...(!configurationOnly && (d.manage || mode === 'self') ? [balances] : []),
+    ...(!configurationOnly ? [apps, calendar] : []),
   ];
   const send = (path: string, body: object) =>
     save.mutate(
@@ -817,27 +828,33 @@ export function Leave({ mode, initial }: { mode: Mode; initial?: string }) {
           <Table
             key={tab}
             headers={['Employee', 'Policy', 'Source', 'Action']}
-            rows={d.employees.map((e) => {
-              const p = policy(e.policyId),
-                source = e.assigned ? 'Assigned' : p ? 'Default' : 'Unassigned';
-              return {
-                key: e.id,
-                filter: source,
-                search: e.name + ' ' + (p?.name ?? ''),
-                cells: [
-                  e.name,
-                  p ? policyName(p) : '-',
-                  source,
-                  <button
-                    key="assign"
-                    className={link}
-                    onClick={() => configure(e)}
-                  >
-                    Assign
-                  </button>,
-                ],
-              };
-            })}
+            rows={d.employees
+              .filter((e) => !employeeId || e.id === employeeId)
+              .map((e) => {
+                const p = policy(e.policyId),
+                  source = e.assigned
+                    ? 'Assigned'
+                    : p
+                      ? 'Default'
+                      : 'Unassigned';
+                return {
+                  key: e.id,
+                  filter: source,
+                  search: e.name + ' ' + (p?.name ?? ''),
+                  cells: [
+                    e.name,
+                    p ? policyName(p) : '-',
+                    source,
+                    <button
+                      key="assign"
+                      className={link}
+                      onClick={() => configure(e)}
+                    >
+                      Assign
+                    </button>,
+                  ],
+                };
+              })}
           />
         ) : tab === balances ? (
           <Table

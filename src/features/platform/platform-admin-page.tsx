@@ -1,4 +1,5 @@
 'use client';
+import { PageHeader } from '@/components/ui/workspace';
 
 import { useState } from 'react';
 import Link from 'next/link';
@@ -171,13 +172,11 @@ export function PlatformAdminPage() {
 
   return (
     <main className="space-y-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">Platform overview</h1>
-          <p className="mt-1 text-sm text-muted">
-            Monitor organizations, onboarding and platform operations.
-          </p>
-        </div>
+      <PageHeader
+        title="Platform overview"
+        icon="home"
+        subtitle="Monitor organizations, onboarding and platform operations."
+      >
         <div className="flex gap-2">
           <button
             className={buttonVariants({ variant: 'outline' })}
@@ -193,7 +192,7 @@ export function PlatformAdminPage() {
             <Plus size={16} /> Create company
           </Link>
         </div>
-      </header>
+      </PageHeader>
       {companies.isPending && (
         <p role="status" className="text-sm text-muted">
           Loading companies…
@@ -214,10 +213,10 @@ export function PlatformAdminPage() {
         <>
           <section className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
             {metrics.map(({ label, value, icon: Icon }) => (
-              <article key={label} className="panel">
+              <article key={label} className="workspace-metric">
                 <div className="flex items-center justify-between gap-2 text-sm text-muted">
                   {label}
-                  <span className="metric-icon shrink-0">
+                  <span className="workflow-icon !size-9">
                     <Icon size={16} />
                   </span>
                 </div>
@@ -402,7 +401,7 @@ export function PlatformAdminPage() {
               <ul className="mt-3 divide-y divide-border">
                 {dashboard.data?.activity.map((event) => (
                   <li key={event.id} className="flex gap-3 py-3">
-                    <span className="metric-icon shrink-0">
+                    <span className="workflow-icon !size-9">
                       <Activity size={15} />
                     </span>
                     <div className="min-w-0 flex-1">

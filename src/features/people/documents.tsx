@@ -66,19 +66,27 @@ function expiryLabel(today: string, expiry?: string) {
   const days = (Date.parse(expiry) - Date.parse(today)) / 86400000;
   return days < 0 ? 'Expired' : days <= 30 ? 'Expiring within 30 days' : '';
 }
-export function DocumentsPage() {
+export function DocumentsPage({
+  initialTab,
+  employeeId,
+}: { initialTab?: string; employeeId?: string } = {}) {
   const can = useAccess();
-  const [owner, set] = useState('');
+  const [owner, set] = useState(employeeId ?? '');
   if (!can('documents.read')) return <p>Document access required.</p>;
   return (
     <main>
       <PageHeader
+        icon="documents"
         title="Documents"
         subtitle="Company files, employee records and verification"
       >
         {can('employees.read') && <OwnerSelect owner={owner} set={set} />}
       </PageHeader>
-      <Documents key={owner} employeeId={owner || undefined} />
+      <Documents
+        key={owner + initialTab}
+        employeeId={owner || undefined}
+        initialTab={initialTab}
+      />
     </main>
   );
 }
@@ -109,8 +117,10 @@ function OwnerSelect({
 export function Documents({
   employeeId,
   portal,
+  initialTab,
 }: {
   employeeId?: string;
+  initialTab?: string;
   portal?: 'mine' | 'company' | { report: string };
 }) {
   const path =
@@ -126,7 +136,8 @@ export function Documents({
     return <Loading error={query.error} retry={query.refetch} />;
   return (
     <LibraryView
-      key={path}
+      key={path + initialTab}
+      initialTab={initialTab}
       data={query.data}
       employeeId={employeeId}
       path={path}
@@ -139,15 +150,24 @@ function LibraryView({
   employeeId,
   path,
   mode,
+  initialTab,
 }: {
   data: Library;
   employeeId?: string;
   path: string;
   mode?: 'report' | 'mine' | 'company';
+  initialTab?: string;
 }) {
   const can = useAccess(),
     save = useSave();
-  const [tab, set] = useState('Current'),
+  const [tab, set] = useState(
+      !mode &&
+        can('documents.configure') &&
+        data.global &&
+        ['Categories', 'Types'].includes(initialTab ?? '')
+        ? initialTab!
+        : 'Current',
+    ),
     [editor, open] = useState<EditorState>(),
     [typeId, choose] = useState('');
   const owner =
@@ -243,7 +263,9 @@ function LibraryView({
           <span>Uploaded {v.createdAt.slice(0, 10)}</span>
           {v.issue && <span>Issued {v.issue.slice(0, 10)}</span>}
           {v.expiry && <span>Expires {v.expiry.slice(0, 10)}</span>}
-          {exp && <span className="text-amber-700 dark:text-amber-300">{exp}</span>}
+          {exp && (
+            <span className="text-amber-700 dark:text-amber-300">{exp}</span>
+          )}
           <StatusBadge
             status={v.status === 'Verified' ? 'VERIFIED' : v.status}
           />
@@ -262,7 +284,9 @@ function LibraryView({
             </button>
           )}
         </div>
-        {v.rejection && <p className="text-rose-700 dark:text-rose-300">{v.rejection}</p>}
+        {v.rejection && (
+          <p className="text-rose-700 dark:text-rose-300">{v.rejection}</p>
+        )}
       </div>
     );
   }
@@ -284,7 +308,8 @@ function LibraryView({
         ].map((t) => (
           <button
             key={t}
-            className={tab === t ? link : 'text-muted'}
+            className="workspace-tab"
+            aria-pressed={tab === t}
             onClick={() => set(t)}
           >
             {t}
@@ -350,7 +375,10 @@ function LibraryView({
                   <strong>Missing mandatory documents</strong>
                   <ul>
                     {missing.map((t) => (
-                      <li className="mt-1 text-amber-700 dark:text-amber-300" key={t.id}>
+                      <li
+                        className="mt-1 text-amber-700 dark:text-amber-300"
+                        key={t.id}
+                      >
                         {t.name}
                       </li>
                     ))}

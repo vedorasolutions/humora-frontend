@@ -17,7 +17,7 @@ export function useOrganizationData<T>(path: string) {
     queryKey: ['organization', session.data?.session.id, path],
     queryFn: () => apiRequest<T>(path),
     enabled: !!session.data,
-    ...(path.startsWith('/self-service')
+    ...(path.startsWith('/self-service') || path.startsWith('/workspace/')
       ? { staleTime: 0, gcTime: 0, refetchOnWindowFocus: true }
       : {}),
   });
@@ -72,7 +72,10 @@ export function Loading({
   retry: () => void;
 }) {
   return error ? (
-    <div role="alert" className="panel text-sm text-rose-700 dark:text-rose-300">
+    <div
+      role="alert"
+      className="panel text-sm text-rose-700 dark:text-rose-300"
+    >
       {message(error)}{' '}
       <Button variant="outline" onClick={retry}>
         Retry
@@ -117,7 +120,7 @@ export function Editor({
         e.preventDefault();
         if (!pending) onClose();
       }}
-      className="m-auto max-h-[90dvh] w-[min(92vw,34rem)] rounded-xl border border-border bg-surface p-5 text-foreground backdrop:bg-black/60"
+      className="m-auto max-h-[90dvh] w-[min(92vw,34rem)] rounded-2xl border border-border bg-surface p-6 text-foreground shadow-xl backdrop:bg-black/60"
     >
       <h2 className="mb-5 text-lg">{title}</h2>
       <form
@@ -134,7 +137,10 @@ export function Editor({
           {children}
         </fieldset>
         {error && (
-          <p className="mt-4 text-sm text-rose-700 dark:text-rose-300" role="alert">
+          <p
+            className="mt-4 text-sm text-rose-700 dark:text-rose-300"
+            role="alert"
+          >
             {message(error)}
           </p>
         )}

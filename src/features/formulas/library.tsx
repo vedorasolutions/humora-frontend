@@ -1,4 +1,5 @@
 'use client';
+import { PageHeader } from '@/components/ui/workspace';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { selected } from '@/lib/company';
@@ -19,7 +20,10 @@ type Version = {
   effectiveFrom: string;
   rule: Record<string, unknown>;
 };
-export function FormulaLibrary() {
+export function FormulaLibrary({
+  initialCode = '',
+  initialVersionId = '',
+}: { initialCode?: string; initialVersionId?: string } = {}) {
   const access = useAccess();
   const client = useQueryClient();
   const query = useQuery({
@@ -29,16 +33,27 @@ export function FormulaLibrary() {
     enabled: access('formulas.read'),
   });
   const [search, setSearch] = useState('');
-  const [code, setCode] = useState('');
-  const [definition, setDefinition] = useState('');
+  const [code, setCode] = useState(initialCode);
+  const [editedDefinition, setDefinition] = useState<string>();
   const [effective, setEffective] = useState('');
-  const [versionId, setVersionId] = useState('');
-  const [inputs, setInputs] = useState('{}');
+  const [versionId, setVersionId] = useState(initialVersionId);
+  const [editedInputs, setInputs] = useState<string>();
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const template = query.data?.templates.find((t) => t.code === code);
   const versions = query.data?.versions.filter((v) => v.code === code) ?? [];
   const version = versions.find((v) => v.id === versionId);
+  const definition =
+    editedDefinition ??
+    JSON.stringify(version?.rule ?? template?.rule ?? {}, null, 2);
+  const inputs =
+    editedInputs ??
+    JSON.stringify(
+      (template?.rule.tests as { inputs: unknown }[] | undefined)?.[0]
+        ?.inputs ?? {},
+      null,
+      2,
+    );
   async function action(path: string, body?: unknown) {
     setBusy(true);
     setMessage('');
@@ -77,18 +92,17 @@ export function FormulaLibrary() {
     return <p>Access requires formula library permission.</p>;
   return (
     <div className="space-y-5">
-      <header>
-        <h1 className="text-2xl font-bold">Formula Library</h1>
-        <p className="text-muted-foreground">
-          Configure, simulate and approve tenant calculation rules.
-        </p>
-      </header>
+      <PageHeader
+        title="Formula Library"
+        icon="formulas"
+        subtitle="Configure, simulate and approve tenant calculation rules."
+      />
       {query.isError && <p role="alert">{query.error.message}</p>}
       {query.isLoading && <p>Loading formulas…</p>}
       <div className="grid gap-5 lg:grid-cols-[minmax(230px,1fr)_2fr]">
-        <section className="rounded-xl border p-4 space-y-3">
+        <section className="workspace-form space-y-3">
           <input
-            className="w-full rounded border p-2"
+            className="workspace-input w-full"
             placeholder="Search formulas"
             aria-label="Search formulas"
             value={search}
@@ -130,7 +144,7 @@ export function FormulaLibrary() {
               ))}
           </div>
         </section>
-        <section className="rounded-xl border p-5 space-y-4">
+        <section className="workspace-form space-y-4">
           {template ? (
             <>
               <h2 className="text-xl font-semibold">{template.name}</h2>
@@ -142,7 +156,7 @@ export function FormulaLibrary() {
               <label className="block">
                 Version
                 <select
-                  className="block w-full rounded border p-2"
+                  className="workspace-input block w-full"
                   value={versionId}
                   onChange={(e) => {
                     setVersionId(e.target.value);
@@ -165,7 +179,7 @@ export function FormulaLibrary() {
               <label className="block">
                 Rule definition
                 <textarea
-                  className="block w-full rounded border p-3 font-mono text-sm"
+                  className="workspace-input block w-full font-mono"
                   rows={15}
                   value={definition}
                   onChange={(e) => setDefinition(e.target.value)}
@@ -178,7 +192,7 @@ export function FormulaLibrary() {
                     Effective date
                     <input
                       type="date"
-                      className="block rounded border p-2"
+                      className="workspace-input block"
                       value={effective}
                       onChange={(e) => setEffective(e.target.value)}
                     />
@@ -202,7 +216,7 @@ export function FormulaLibrary() {
                   <label className="block">
                     Simulation inputs (decimal strings)
                     <textarea
-                      className="block w-full rounded border p-3 font-mono text-sm"
+                      className="workspace-input block w-full font-mono"
                       rows={5}
                       value={inputs}
                       onChange={(e) => setInputs(e.target.value)}

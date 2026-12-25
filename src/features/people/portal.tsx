@@ -24,7 +24,6 @@ import {
 } from './shared';
 
 import { CalendarList, Tabs, type Schedule } from './schedule';
-import { Approvals } from './approvals';
 import { Leave, MyBalances, useLeave } from './leave';
 type Employee = Row & {
   revision: number;
@@ -353,7 +352,8 @@ export function SelfService() {
   return (
     <main>
       <PageHeader
-        title="Self Service"
+        icon="personal"
+        title="My Space"
         subtitle="Personal details, documents, leave and payslips"
       />
       <Tabs items={selfTabs} active={tab} onChange={open} />
@@ -470,7 +470,7 @@ function Roster({
       {!filtered.length ? (
         <p className="py-5 text-muted">No direct reports in this view.</p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="workspace-table overflow-x-auto">
           <table className="w-full min-w-[790px] text-left">
             <thead className="text-xs text-muted">
               <tr>
@@ -541,11 +541,15 @@ export function Team() {
   return (
     <main>
       <PageHeader
+        icon="team"
         title="My Team"
         subtitle="Direct reports in your authorized branches"
       />
+      <Link href="/app/approvals" className={link}>
+        Open approval inbox
+      </Link>
       <Tabs
-        items={['Overview', 'Direct reports', 'Team Calendar', 'Approvals']}
+        items={['Overview', 'Direct reports', 'Team Calendar']}
         active={tab}
         onChange={(t) => {
           void q.refetch();
@@ -557,8 +561,6 @@ export function Team() {
         <Loading error={q.error} retry={q.refetch} />
       ) : !rows ? (
         unlinked
-      ) : tab === 'Approvals' ? (
-        <Approvals team />
       ) : tab === 'Team Calendar' ? (
         <Leave mode="team" key="calendar" initial="Leave Calendar" />
       ) : tab === 'Direct reports' ? (

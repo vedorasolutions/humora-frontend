@@ -14,10 +14,22 @@ const inbox = 'My Approvals',
   history = 'Approval History',
   monitor = 'Approval Monitoring',
   config = 'Workflow Configuration';
-export function Approvals({ team = false }: { team?: boolean }) {
+export function Approvals({
+  team = false,
+  initialTab,
+}: {
+  team?: boolean;
+  initialTab?: string;
+}) {
   const can = useAccess();
   const admin = !team && can('leave.manage') && can('leave.approve');
-  const [tab, open] = useState(inbox);
+  const [tab, open] = useState(
+    initialTab === config &&
+      admin &&
+      (can('members.read_all') || can('branches.manage'))
+      ? config
+      : inbox,
+  );
   return (
     <div className="space-y-4">
       <Tabs

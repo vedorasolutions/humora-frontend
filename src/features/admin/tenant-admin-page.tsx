@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -152,18 +153,6 @@ export function TenantAdminPage() {
     onSuccess: invalidateAdminData,
     onError: showMutationError,
   });
-  const createBranch = useMutation({
-    mutationFn: (input: { code: string; name: string }) =>
-      apiRequest('/tenant-admin/branches', {
-        method: 'POST',
-        body: JSON.stringify(input),
-      }),
-    onSuccess: async () => {
-      toast.success('Branch created.');
-      await invalidateAdminData();
-    },
-    onError: showMutationError,
-  });
   const createRole = useMutation({
     mutationFn: (input: {
       code: string;
@@ -218,7 +207,8 @@ export function TenantAdminPage() {
   return (
     <main>
       <PageHeader
-        title="Administration"
+        icon="access"
+        title="Users & Access"
         subtitle="Members, invitations and access"
       >
         <Button
@@ -253,10 +243,14 @@ export function TenantAdminPage() {
             />
           )}
           {can('branches.manage') && (
-            <CreateBranchForm
-              isPending={createBranch.isPending}
-              onSubmit={(input) => createBranch.mutate(input)}
-            />
+            <Panel title="Branches">
+              <Link
+                href="/app/organization?section=branches"
+                className="underline text-sm"
+              >
+                Manage branches in company settings
+              </Link>
+            </Panel>
           )}
         </section>
 
@@ -437,54 +431,6 @@ function InviteMemberForm({
   );
 }
 
-function CreateBranchForm({
-  isPending,
-  onSubmit,
-}: Readonly<{
-  isPending: boolean;
-  onSubmit: (input: { code: string; name: string }) => void;
-}>) {
-  const [code, setCode] = useState('');
-  const [name, setName] = useState('');
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    onSubmit({ code, name });
-  }
-
-  return (
-    <Panel title="Branches">
-      <form className="flex flex-col gap-3 sm:flex-row" onSubmit={submit}>
-        <input
-          aria-label="Branch code"
-          className="min-w-0 flex-1 field"
-          maxLength={64}
-          onChange={(event) =>
-            setCode(
-              event.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''),
-            )
-          }
-          placeholder="Branch code"
-          required
-          value={code}
-        />
-        <input
-          aria-label="Branch name"
-          className="min-w-0 flex-1 field"
-          maxLength={160}
-          onChange={(event) => setName(event.target.value)}
-          placeholder="Branch name"
-          required
-          value={name}
-        />
-        <Button disabled={isPending}>
-          {isPending ? 'Creating…' : 'Add branch'}
-        </Button>
-      </form>
-    </Panel>
-  );
-}
-
 function MembersSection({
   members,
   branches,
@@ -514,7 +460,7 @@ function MembersSection({
   return (
     <Panel title="Members">
       {list.controls}
-      <div className="overflow-x-auto">
+      <div className="workspace-table overflow-x-auto">
         <table className="w-full min-w-[760px] text-left text-sm">
           <thead className="text-xs uppercase tracking-wide text-muted">
             <tr>
@@ -888,7 +834,9 @@ function PermissionChoices({
             <span className="font-medium">{permission.code}</span>
             <span className="ml-1 text-muted">{permission.description}</span>
             {permission.sensitive && (
-              <span className="ml-1 text-amber-700 dark:text-amber-300">Sensitive</span>
+              <span className="ml-1 text-amber-700 dark:text-amber-300">
+                Sensitive
+              </span>
             )}
           </span>
         </label>

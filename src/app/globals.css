@@ -86,7 +86,10 @@ body {
   color: var(--foreground);
 }
 @layer base {
-  *, ::before, ::after, ::backdrop {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
     border-color: var(--border);
   }
   button:enabled,
@@ -129,7 +132,7 @@ body {
 }
 @layer components {
   .panel {
-    @apply min-w-0 rounded-xl border border-border bg-surface p-3 xl:p-4 shadow-sm;
+    @apply min-w-0 rounded-xl border border-border bg-surface p-4 xl:p-5 shadow-sm;
   }
   .field {
     @apply rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm;
@@ -138,7 +141,7 @@ body {
     @apply grid size-7 place-items-center rounded-md bg-accent/10 text-accent;
   }
   .nav-link {
-    @apply relative flex items-center gap-3 rounded-md px-3 py-2.5 text-[13px] font-medium text-[color:var(--nav-text)] hover:bg-surface-raised;
+    @apply relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium text-[color:var(--nav-text)] hover:bg-surface-raised;
   }
   .nav-link[aria-current='page'] {
     @apply bg-accent/10 text-accent;
@@ -232,5 +235,145 @@ body {
   .chart-fill {
     background: linear-gradient(90deg, #65d9ff, #8571ff 60%, #ff4bb5);
     box-shadow: 0 0 8px #8571ff35;
+  }
+}
+
+@layer components {
+  .workspace-banner {
+    @apply flex flex-wrap items-center justify-between gap-5 overflow-hidden rounded-2xl border border-border bg-surface px-5 py-6 sm:px-7 sm:py-7;
+    background-image: linear-gradient(
+      110deg,
+      color-mix(in srgb, var(--accent) 11%, var(--surface)),
+      var(--surface) 55%,
+      color-mix(in srgb, var(--secondary) 7%, var(--surface))
+    );
+    box-shadow: 0 10px 32px var(--panel-shadow);
+  }
+  .workspace-banner-icon {
+    @apply hidden size-16 shrink-0 place-items-center rounded-2xl border border-accent/25 bg-accent/10 text-accent sm:grid;
+  }
+  .workspace-metric {
+    @apply min-w-0 rounded-xl border border-border bg-surface p-4 sm:p-5;
+    box-shadow: 0 5px 18px var(--panel-shadow);
+  }
+  .workspace-table {
+    @apply min-w-0 overflow-hidden rounded-xl border border-border bg-surface;
+    box-shadow: 0 6px 22px var(--panel-shadow);
+  }
+  .workflow-card {
+    @apply flex min-h-24 min-w-0 items-center gap-4 rounded-xl border border-border bg-surface px-4 py-4 sm:px-5;
+    transition:
+      border-color 150ms,
+      background-color 150ms,
+      box-shadow 150ms;
+  }
+  .workflow-card:hover {
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+    background-color: color-mix(in srgb, var(--accent) 5%, var(--surface));
+    box-shadow: 0 5px 20px var(--panel-shadow);
+  }
+  .workflow-icon {
+    @apply grid size-11 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workflow-card,
+  .workflow-card svg {
+    transition: none;
+  }
+}
+
+@layer components {
+  .workspace-section-header {
+    @apply flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-surface px-4 py-4 sm:px-5;
+  }
+  .workspace-tabs {
+    @apply flex flex-wrap items-center gap-1 rounded-xl border border-border bg-surface p-2;
+  }
+  .workspace-tab {
+    @apply inline-flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-muted hover:bg-surface-raised hover:text-foreground;
+    transition:
+      background-color 150ms,
+      color 150ms;
+  }
+  .workspace-tab[aria-current='page'],
+  .workspace-tab[aria-pressed='true'] {
+    @apply bg-accent/10 text-accent;
+    box-shadow: inset 0 0 0 1px
+      color-mix(in srgb, var(--accent) 25%, transparent);
+  }
+  .workspace-form {
+    @apply rounded-xl border border-border bg-surface p-4 sm:p-5;
+    box-shadow: 0 5px 18px var(--panel-shadow);
+  }
+  .workspace-input {
+    @apply min-w-0 rounded-lg border border-border bg-surface-raised px-3 py-2.5 text-sm text-foreground;
+  }
+  .workspace-input:focus {
+    border-color: var(--accent);
+  }
+  .workspace-list-row {
+    @apply flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3;
+  }
+  .workspace-list-row:hover {
+    border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
+  }
+  .workspace-empty {
+    @apply flex flex-col items-center gap-2 px-5 py-9 text-center text-sm text-muted;
+  }
+}
+@layer components {
+  .payroll-steps {
+    @apply grid gap-3 sm:grid-cols-2 xl:grid-cols-4;
+    counter-reset: period-step;
+  }
+  .payroll-steps li {
+    @apply flex items-start gap-3 rounded-xl border border-border bg-surface-raised/50 p-3 text-sm leading-relaxed;
+    counter-increment: period-step;
+  }
+  .payroll-steps li::before {
+    content: counter(period-step);
+    @apply grid size-8 shrink-0 place-items-center rounded-lg bg-accent/10 font-semibold text-accent;
+  }
+}
+@layer components {
+  .workspace-table table {
+    @apply w-full text-left text-sm;
+  }
+  .workspace-table th {
+    @apply px-4 py-3 text-xs font-medium text-muted;
+  }
+  .workspace-table td {
+    @apply px-4 py-3 align-middle;
+  }
+  .workspace-table tbody tr + tr {
+    @apply border-t border-border;
+  }
+  .workspace-form > h2,
+  .panel > h2 {
+    @apply font-semibold tracking-tight;
+  }
+  .workspace-banner a,
+  .workspace-section-header a {
+    max-width: 100%;
+  }
+}
+@layer components {
+  .workspace-banner > div:last-child {
+    min-width: 0;
+  }
+  .workspace-banner :where(button, a) {
+    min-height: 2.5rem;
+  }
+  .workspace-tabs button[disabled] {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-tab,
+  .workspace-input,
+  .nav-link,
+  .field {
+    transition: none;
   }
 }

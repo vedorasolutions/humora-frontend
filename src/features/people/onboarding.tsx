@@ -213,6 +213,7 @@ export function Onboarding({ row }: { row?: Detail }) {
   return (
     <main>
       <PageHeader
+        icon="onboarding"
         title={row ? 'Edit employee' : 'Add employee'}
         subtitle={'Step ' + (step + 1) + ' of 5 · ' + sections[step]}
       >

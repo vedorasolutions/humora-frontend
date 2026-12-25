@@ -1,6 +1,8 @@
 'use client';
+import { PageHeader } from '@/components/ui/workspace';
 
 import Link from 'next/link';
+import { Building2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -77,11 +79,7 @@ function InviteTenantAdminForm({
           />
         </label>
         <Button disabled={isPending} type="submit">
-          {isPending
-            ? 'Saving…'
-            : development
-              ? 'Approve admin'
-              : 'Save admin'}
+          {isPending ? 'Saving…' : development ? 'Approve admin' : 'Save admin'}
         </Button>
       </form>
     </details>
@@ -157,26 +155,25 @@ export function CompaniesPage() {
 
   return (
     <main className="space-y-5">
-      <section className="panel">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-semibold text-foreground">Companies</h1>
-            <p className="mt-1 text-sm text-muted">
-              {development
-                ? 'Manage company activation and approve pending Tenant Admins.'
-                : 'Manage activation and resend outstanding invitations.'}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button onClick={() => void companies.refetch()} variant="outline">
-              Refresh
-            </Button>
-            <Link href="/platform/companies/new" className={buttonVariants()}>
-              Create company
-            </Link>
-          </div>
+      <PageHeader
+        title="Companies"
+        icon="company"
+        subtitle={
+          development
+            ? 'Manage company activation and approve pending Tenant Admins.'
+            : 'Manage activation and resend outstanding invitations.'
+        }
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <Button onClick={() => void companies.refetch()} variant="outline">
+            Refresh
+          </Button>
+          <Link href="/platform/companies/new" className={buttonVariants()}>
+            Create company
+          </Link>
         </div>
-
+      </PageHeader>
+      <section className="panel">
         {companies.isPending && (
           <p className="mt-6 text-sm text-muted" role="status">
             Loading companies…
@@ -198,36 +195,38 @@ export function CompaniesPage() {
         {companies.data && companies.data.length > 0 && (
           <>
             {list.controls}
-            <ul className="mt-6 divide-y divide-border">
+            <ul className="mt-5 space-y-3">
               {list.rows.map((company) => (
-                <li
-                  className="flex flex-col gap-4 py-5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-                  key={company.id}
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <h2 className="font-semibold text-foreground">
-                        {company.name}
-                      </h2>
-                      <StatusBadge status={company.status} />
-                    </div>
-                    <p className="mt-1 text-sm text-muted">
-                      Tenant slug: {company.slug}
-                    </p>
-                    <p className="mt-1 text-sm text-muted">
-                      Tenant Admin: {company.adminEmail ?? 'Not assigned'}{' '}
-                      {company.adminMembershipStatus
-                        ? `(${company.adminMembershipStatus.toLowerCase()})`
-                        : ''}
-                    </p>
-                    {company.pendingInvitationExpiresAt && (
-                      <p className="mt-1 text-xs text-muted">
-                        Invitation expires{' '}
-                        {new Date(
-                          company.pendingInvitationExpiresAt,
-                        ).toLocaleDateString()}
+                <li className="workspace-list-row !p-5" key={company.id}>
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span className="workflow-icon">
+                      <Building2 size={21} />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <h2 className="font-semibold text-foreground">
+                          {company.name}
+                        </h2>
+                        <StatusBadge status={company.status} />
+                      </div>
+                      <p className="mt-1 text-sm text-muted">
+                        Tenant slug: {company.slug}
                       </p>
-                    )}
+                      <p className="mt-1 text-sm text-muted">
+                        Tenant Admin: {company.adminEmail ?? 'Not assigned'}{' '}
+                        {company.adminMembershipStatus
+                          ? `(${company.adminMembershipStatus.toLowerCase()})`
+                          : ''}
+                      </p>
+                      {company.pendingInvitationExpiresAt && (
+                        <p className="mt-1 text-xs text-muted">
+                          Invitation expires{' '}
+                          {new Date(
+                            company.pendingInvitationExpiresAt,
+                          ).toLocaleDateString()}
+                        </p>
+                      )}
+                    </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <Button

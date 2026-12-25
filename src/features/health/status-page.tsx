@@ -1,4 +1,5 @@
 'use client';
+import { PageHeader } from '@/components/ui/workspace';
 
 import { useQuery } from '@tanstack/react-query';
 import { Activity, CircleAlert, RotateCw, Server } from 'lucide-react';
@@ -84,17 +85,13 @@ export function StatusPage() {
         <ThemeToggle className="ml-auto shrink-0" />
       </header>
 
-      <section className="login-card rounded-2xl border border-border bg-surface p-6 shadow-lg shadow-primary/10 sm:p-8">
-        <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-          <div>
-            <p className="text-sm font-medium text-accent">System status</p>
-            <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground">
-              Development environment
-            </h2>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-muted">
-              Live connectivity for the API and its required infrastructure.
-            </p>
-          </div>
+      <section className="workspace-form !rounded-2xl !p-6 sm:!p-8">
+        <PageHeader
+          compact
+          title="System status"
+          icon="home"
+          subtitle="Development environment · Live connectivity for the API and required infrastructure."
+        >
           <Button
             variant="outline"
             onClick={retry}
@@ -110,7 +107,7 @@ export function StatusPage() {
             />
             Retry
           </Button>
-        </div>
+        </PageHeader>
 
         <div className="rounded-xl border border-border bg-surface-raised px-4">
           <StatusIndicator

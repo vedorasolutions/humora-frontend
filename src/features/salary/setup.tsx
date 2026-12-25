@@ -1,4 +1,5 @@
 'use client';
+import { PageHeader } from '@/components/ui/workspace';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -128,9 +129,8 @@ const sections = [
   ['assignments', 'Assignments & revisions'],
   ['approvals', 'Approvals'],
 ];
-const field =
-  'w-full rounded-md border border-border bg-background px-3 py-2 text-sm';
-const panel = 'rounded-xl border border-border bg-card p-5 space-y-4';
+const field = 'workspace-input w-full';
+const panel = 'workspace-form space-y-4';
 const dateOnly = (value: string) => value.slice(0, 10);
 const title = (row: Master) =>
   row.code +
@@ -248,7 +248,7 @@ function Versions<T extends Master>({
   onCopy?: (id: string) => void;
 }) {
   return (
-    <div className="overflow-auto rounded-xl border">
+    <div className="workspace-table overflow-x-auto">
       <table className="w-full text-left text-sm">
         <thead className="bg-surface-raised">
           <tr>
@@ -831,7 +831,7 @@ function Breakdown({ result }: { result: Result }) {
           </div>
         ))}
       </div>
-      <div className="overflow-auto rounded-lg border">
+      <div className="workspace-table overflow-x-auto">
         <table className="w-full text-sm text-left">
           <thead className="bg-surface-raised">
             <tr>
@@ -868,6 +868,7 @@ function SalaryForm({
   busy,
   manage,
   revision,
+  initialEmployeeId,
 }: {
   data: Library;
   assignment: boolean;
@@ -875,9 +876,12 @@ function SalaryForm({
   busy: boolean;
   manage: boolean;
   revision?: Assignment;
+  initialEmployeeId?: string;
 }) {
   const [structureId, setStructureId] = useState(revision?.structureId ?? '');
-  const [employeeId, setEmployeeId] = useState(revision?.employeeId ?? '');
+  const [employeeId, setEmployeeId] = useState(
+    revision?.employeeId ?? initialEmployeeId ?? '',
+  );
   const [when, setWhen] = useState('');
   const [reason, setReason] = useState('');
   const [values, setValues] = useState<Record<string, string>>(() =>
@@ -1091,6 +1095,8 @@ function AssignmentList({
   save,
   busy,
   approvalsOnly = false,
+  initialEmployeeId,
+  initialAssignmentId,
 }: {
   data: Library;
   manage: boolean;
@@ -1098,16 +1104,20 @@ function AssignmentList({
   save: Save;
   busy: boolean;
   approvalsOnly?: boolean;
+  initialEmployeeId?: string;
+  initialAssignmentId?: string;
 }) {
-  const [selectedId, setSelectedId] = useState('');
+  const [selectedId, setSelectedId] = useState(initialAssignmentId ?? '');
   const [revisionId, setRevisionId] = useState('');
   const [reason, setReason] = useState('');
-  const [employeeId, setEmployeeId] = useState('');
+  const [employeeId, setEmployeeId] = useState(initialEmployeeId ?? '');
   const [when, setWhen] = useState('');
   const [effective, setEffective] = useState<Assignment>();
   const [error, setError] = useState('');
   const rows = data.assignments.filter(
-    (a) => !approvalsOnly || a.status === 'SUBMITTED',
+    (a) =>
+      (!approvalsOnly || a.status === 'SUBMITTED') &&
+      (!initialEmployeeId || a.employeeId === initialEmployeeId),
   );
   const current = rows.find((a) => a.id === selectedId);
   const prior = data.assignments.find((a) => a.id === current?.previousId);
@@ -1171,6 +1181,7 @@ function AssignmentList({
           busy={busy}
           manage={manage}
           revision={revision}
+          initialEmployeeId={initialEmployeeId}
         />
       )}
       {!approvalsOnly && revision && (
@@ -1383,7 +1394,15 @@ function AssignmentList({
     </div>
   );
 }
-export function SalarySetup({ section }: { section?: string }) {
+export function SalarySetup({
+  section,
+  employeeId,
+  assignmentId,
+}: {
+  section?: string;
+  employeeId?: string;
+  assignmentId?: string;
+}) {
   const access = useAccess();
   const client = useQueryClient();
   const queryKey = ['salary-setup', selected?.company];
@@ -1420,35 +1439,69 @@ export function SalarySetup({ section }: { section?: string }) {
   }
   if (!access('salary.read'))
     return <p>Salary setup permission is required.</p>;
-  const data = query.data;
+  const data =
+    query.data && employeeId && active === 'assignments'
+      ? {
+          ...query.data,
+          employees: query.data.employees.filter((e) => e.id === employeeId),
+          assignments: query.data.assignments.filter(
+            (a) => a.employeeId === employeeId,
+          ),
+        }
+      : query.data;
   const manage = access('salary.manage'),
     masters = manage && !!data?.companyWide,
     approve = access('salary.approve');
   return (
     <div className="space-y-5">
-      <header>
-        <h1 className="text-2xl font-bold">Salary Setup</h1>
-        <p className="text-muted-foreground">
-          Build salary structures, simulate monthly amounts and approve employee
-          salary revisions.
-        </p>
-      </header>
-      <nav className="flex flex-wrap gap-2" aria-label="Salary setup">
-        {sections.map(([key, label]) => (
-          <Link
-            key={key}
-            href={'/app/salary-setup?section=' + key}
-            className={
-              'rounded-lg px-3 py-2 text-sm font-medium ' +
-              (key === active
-                ? 'border border-accent/45 bg-accent/20 text-accent'
-                : 'border hover:bg-surface-raised')
-            }
-          >
-            {label}
-          </Link>
-        ))}
+      <PageHeader
+        title="Salary Setup"
+        icon="payroll"
+        subtitle="Build salary structures, simulate monthly amounts and approve employee salary revisions."
+      />
+      <nav className="workspace-tabs" aria-label="Salary setup">
+        {sections
+          .filter(([key]) =>
+            ['assignments', 'approvals'].includes(active ?? '')
+              ? key === active
+              : !['assignments', 'approvals'].includes(key),
+          )
+          .map(([key, label]) => (
+            <Link
+              key={key}
+              href={'/app/salary-setup?section=' + key}
+              aria-current={key === active ? 'page' : undefined}
+              className="workspace-tab"
+            >
+              {label}
+            </Link>
+          ))}
       </nav>
+      <div className="flex flex-wrap gap-3 text-sm">
+        {active === 'assignments' && (
+          <Link className="underline" href="/app/people">
+            People
+          </Link>
+        )}
+        {active === 'assignments' && employeeId && (
+          <Link
+            className="underline"
+            href="/app/salary-setup?section=assignments"
+          >
+            All salary assignments
+          </Link>
+        )}
+        {active === 'approvals' && (
+          <Link className="underline" href="/app/approvals">
+            Inbox
+          </Link>
+        )}
+        {!['assignments', 'approvals'].includes(active ?? '') && (
+          <Link className="underline" href="/app/settings">
+            Settings
+          </Link>
+        )}
+      </div>
       {query.isLoading && <p>Loading salary setup…</p>}
       {query.isError && <p role="alert">{query.error.message}</p>}
       {message && (
@@ -1508,6 +1561,8 @@ export function SalarySetup({ section }: { section?: string }) {
               data={data}
               manage={manage}
               approve={approve}
+              initialEmployeeId={employeeId}
+              initialAssignmentId={assignmentId}
               save={save}
               busy={busy}
             />
@@ -1517,6 +1572,8 @@ export function SalarySetup({ section }: { section?: string }) {
               data={data}
               manage={manage}
               approve={approve}
+              initialEmployeeId={employeeId}
+              initialAssignmentId={assignmentId}
               save={save}
               busy={busy}
               approvalsOnly

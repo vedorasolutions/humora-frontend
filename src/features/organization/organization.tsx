@@ -27,7 +27,7 @@ export function Organization({ section }: { section?: string }) {
         key={key}
         href={'/app/organization?section=' + key}
         aria-current={key === active ? 'page' : undefined}
-        className="rounded-md px-3 py-2 text-sm text-muted hover:bg-surface-raised hover:text-foreground aria-[current=page]:bg-accent/10 aria-[current=page]:text-accent"
+        className="workspace-tab"
       >
         {label}
       </Link>
@@ -36,12 +36,13 @@ export function Organization({ section }: { section?: string }) {
   return (
     <main>
       <PageHeader
+        icon="company"
         title="Organization"
         subtitle="Company details, reference data and working calendars"
       />
       <nav
         aria-label="Organization"
-        className="panel mb-5 divide-y divide-border !py-1"
+        className="mb-5 rounded-xl border border-border bg-surface px-3 divide-y divide-border"
       >
         <div className="flex flex-wrap items-center gap-1 py-2">
           <span className="w-full text-xs font-semibold uppercase tracking-wide text-muted sm:w-30">

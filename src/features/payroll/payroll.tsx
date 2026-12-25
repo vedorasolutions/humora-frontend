@@ -1,9 +1,14 @@
 'use client';
+import { PageHeader, MetricCard } from '@/components/ui/workspace';
+import { Users, FileText, ListChecks, ShieldCheck } from 'lucide-react';
+import Link from 'next/link';
+import { WorkflowLinks } from '@/features/workspace/functional-areas';
 import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api-client';
 import { selected } from '@/lib/company';
 import { useAccess } from '@/features/workspace/navigation';
+import { PayrollOutputs } from '@/features/payroll-outputs/outputs';
 import { PayrollReview } from './review';
 import { Button } from '@/components/ui/button';
 type Data = {
@@ -31,9 +36,12 @@ type Result = {
   exception?: string;
   data?: { gross: string; deductions: string; net: string; currency: string };
 };
-export function Payroll() {
+export function Payroll({
+  initialPeriod = '',
+  reviewId,
+}: { initialPeriod?: string; reviewId?: string } = {}) {
   const has = useAccess(),
-    [period, setPeriod] = useState(''),
+    [period, setPeriod] = useState(initialPeriod),
     [employees, pick] = useState<string[]>([]),
     [results, setResults] = useState<Result[]>([]),
     [message, setMessage] = useState(''),
@@ -68,13 +76,113 @@ export function Payroll() {
     e.preventDefault();
     return Object.fromEntries(new FormData(e.currentTarget));
   }
-  const field = 'border rounded p-2';
+  const field = 'workspace-input';
   return (
     <main className="space-y-5">
-      <h1 className="text-2xl font-semibold">Payroll</h1>
+      <PageHeader
+        title="Monthly payroll"
+        icon="payroll"
+        subtitle="Prepare, review and finalize payroll for the selected period."
+      >
+        <label className="flex flex-wrap items-center gap-3 text-sm font-medium">
+          Payroll period{' '}
+          <select
+            className={field}
+            value={period}
+            onChange={(e) => {
+              setPeriod(e.target.value);
+              pick([]);
+              setResults([]);
+              setMessage('');
+            }}
+          >
+            <option value="">Select month</option>
+            {data?.periods.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.month}
+              </option>
+            ))}
+          </select>
+        </label>
+      </PageHeader>
+      {period && data?.employees && (
+        <section
+          className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+          aria-label="Selected payroll period"
+        >
+          <MetricCard
+            label="Eligible employees"
+            value={data.employees.length}
+            detail="In the selected period"
+            icon={<Users size={19} />}
+          />
+          <MetricCard
+            label="Draft coverage"
+            value={new Set(data.drafts?.map((draft) => draft.employeeId)).size}
+            detail="Employees with drafts"
+            icon={<FileText size={19} />}
+          />
+          <MetricCard
+            label="Pending adjustments"
+            value={
+              data.adjustments?.filter((row) => row.status === 'PENDING')
+                .length ?? 0
+            }
+            detail="Awaiting review"
+            icon={<ListChecks size={19} />}
+          />
+          <MetricCard
+            label="Statutory checks"
+            value={data.rules?.filter((row) => !row.verifiedBy).length ?? 0}
+            detail="Awaiting verification"
+            icon={<ShieldCheck size={19} />}
+          />
+        </section>
+      )}
+      <section className="panel space-y-3">
+        <h2>Period workflow</h2>
+        <ol className="payroll-steps">
+          <li>Confirm effective salary and locked attendance.</li>
+          <li>Preview readiness, process drafts and resolve adjustments.</li>
+          <li>Submit for independent review and finalize.</li>
+          <li>Generate, review and publish payslips; lock the period.</li>
+        </ol>
+        <WorkflowLinks
+          actions={[
+            {
+              title: 'Salary assignments',
+              description:
+                'Confirm employee compensation and effective salary.',
+              href: '/app/salary-setup?section=assignments',
+            },
+            {
+              title: 'Attendance monthly close',
+              description:
+                'Resolve exceptions and lock attendance for the month.',
+              href:
+                '/app/attendance?section=review' +
+                (data?.periods.find((p) => p.id === period)?.month
+                  ? '&month=' + data.periods.find((p) => p.id === period)!.month
+                  : ''),
+            },
+            {
+              title: 'Payslips and reports',
+              description: 'Review payroll outputs, registers and publication.',
+              href:
+                '/app/payroll-outputs' +
+                (period ? '?period=' + encodeURIComponent(period) : ''),
+            },
+          ]}
+        />
+        {period && (
+          <Link href="#payroll-review" className="underline text-sm">
+            Go to review and finalization
+          </Link>
+        )}
+      </section>
       {q.error && <p role="alert">{q.error.message}</p>}
       {has('payroll.configure') && (
-        <details>
+        <details className="workspace-form">
           <summary>Create payroll period</summary>
           <form
             className="flex flex-wrap gap-2 p-3"
@@ -111,29 +219,9 @@ export function Payroll() {
           </form>
         </details>
       )}
-      <label>
-        Payroll period{' '}
-        <select
-          className={field}
-          value={period}
-          onChange={(e) => {
-            setPeriod(e.target.value);
-            pick([]);
-            setResults([]);
-            setMessage('');
-          }}
-        >
-          <option value="">Select month</option>
-          {data?.periods.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.month}
-            </option>
-          ))}
-        </select>
-      </label>
       {period && (
         <>
-          <section className="space-y-2">
+          <section className="workspace-form space-y-3">
             <h2>Eligible employees</h2>
             {data?.employees?.map((e) => (
               <label key={e.id} className="block">
@@ -324,14 +412,26 @@ export function Payroll() {
         </>
       )}
       {period && (
-        <PayrollReview
-          key={period}
-          period={period}
-          month={data?.periods.find((p) => p.id === period)?.month ?? ''}
-          drafts={data?.drafts ?? []}
-          name={name}
-          refresh={() => q.refetch()}
-        />
+        <section id="payroll-review">
+          <PayrollReview
+            key={period}
+            period={period}
+            initialReviewId={period === initialPeriod ? reviewId : undefined}
+            month={data?.periods.find((p) => p.id === period)?.month ?? ''}
+            drafts={data?.drafts ?? []}
+            name={name}
+            refresh={() => q.refetch()}
+          />
+        </section>
+      )}
+      {period && has('payroll.read') && (
+        <section id="payroll-outputs">
+          <PayrollOutputs
+            key={period}
+            fixedSection="payslips"
+            fixedPeriod={period}
+          />
+        </section>
       )}
       <p role="status">{message}</p>
     </main>

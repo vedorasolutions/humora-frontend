@@ -2,7 +2,17 @@ import { SalarySetup } from '@/features/salary/setup';
 export default async function SalarySetupPage({
   searchParams,
 }: {
-  searchParams: Promise<{ section?: string }>;
+  searchParams: Promise<{
+    section?: string;
+    employeeId?: string;
+    assignmentId?: string;
+  }>;
 }) {
-  return <SalarySetup section={(await searchParams).section} />;
+  const params = await searchParams;
+  return (
+    <SalarySetup
+      key={params.employeeId + ':' + params.assignmentId}
+      {...params}
+    />
+  );
 }

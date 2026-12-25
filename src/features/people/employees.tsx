@@ -151,6 +151,7 @@ function Directory({
   return (
     <main>
       <PageHeader
+        icon="people"
         title="Employees"
         subtitle={rows.length + ' employees in view'}
       >
@@ -201,7 +202,7 @@ function Directory({
             No employees in this view.
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="workspace-table overflow-x-auto">
             <table className="w-full min-w-[980px] text-left text-sm">
               <thead className="text-xs text-muted">
                 <tr>
@@ -318,12 +319,16 @@ function Profile({
     'Education and previous experience',
     'Documents',
     'Employment history',
+    ...(can('salary.read') || can('attendance.read') || can('leave.manage')
+      ? ['Assignments']
+      : []),
   ];
   const group = sections.indexOf(tab);
   const eligible = ['Active', 'Notice Period'].includes(row.status);
   return (
     <main>
       <PageHeader
+        icon="people"
         title={full(row)}
         subtitle={row.code + ' · ' + row.branch.name}
       >
@@ -362,7 +367,7 @@ function Profile({
               </Button>
             ))}
       </section>
-      <nav className="mb-4 flex flex-wrap gap-1">
+      <nav className="workspace-tabs mb-4">
         {tabs
           .filter(
             (t) =>
@@ -371,7 +376,7 @@ function Profile({
           )
           .map((t) => (
             <button
-              className="rounded-md px-3 py-2 text-sm text-muted hover:bg-surface-raised aria-pressed:bg-accent/10 aria-pressed:text-accent"
+              className="workspace-tab"
               aria-pressed={tab === t}
               key={t}
               onClick={() => open(t)}
@@ -434,6 +439,7 @@ function Profile({
               ))}
             </dl>
           )}
+          {tab === 'Assignments' && <EmployeeAssignments employeeId={row.id} />}
           {tab === tabs[5] &&
             ['education', 'experience'].map((k) => (
               <Entries key={k} name={k} value={info[k]} />
@@ -514,5 +520,27 @@ function Profile({
         </Editor>
       )}
     </main>
+  );
+}
+
+function EmployeeAssignments({ employeeId }: { employeeId: string }) {
+  const query = useOrganizationData<
+    { title: string; detail: string; href: string }[]
+  >('/workspace/employees/' + employeeId + '/assignments');
+  if (!query.data || query.error)
+    return <Loading error={query.error} retry={query.refetch} />;
+  return (
+    <div className="space-y-3">
+      {query.data.length === 0 && <p>No assignment access available.</p>}
+      {query.data.map((item) => (
+        <div key={item.title} className="border-b pb-3 space-y-1">
+          <h3>{item.title}</h3>
+          <p>{item.detail}</p>
+          <Link className={link} href={item.href}>
+            Open {item.title.toLowerCase()} assignment
+          </Link>
+        </div>
+      ))}
+    </div>
   );
 }

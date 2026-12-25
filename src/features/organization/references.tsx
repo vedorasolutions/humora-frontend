@@ -215,7 +215,7 @@ export function References({
             : 'No ' + title.toLowerCase() + ' yet.'}
         </p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="workspace-table overflow-x-auto">
           <table className="w-full min-w-[680px] text-left text-sm">
             <thead className="text-xs text-muted">
               <tr>

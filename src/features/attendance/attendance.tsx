@@ -1,4 +1,5 @@
 'use client';
+import { PageHeader } from '@/components/ui/workspace';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -179,9 +180,8 @@ const sections = [
   ['hierarchy', 'Approval hierarchy'],
   ['review', 'Monthly review'],
 ];
-const field =
-  'w-full rounded-md border border-border bg-background px-3 py-2 text-sm';
-const panel = 'rounded-xl border border-border bg-card p-5 space-y-4';
+const field = 'workspace-input w-full';
+const panel = 'workspace-form space-y-4';
 const dateOnly = (value: string) => value.slice(0, 10);
 const employeeName = (employee: Employee) =>
   [employee.code, employee.firstName, employee.lastName]
@@ -460,7 +460,7 @@ function Policies({
           </Button>
         </form>
       )}
-      <div className="overflow-auto rounded-xl border">
+      <div className="workspace-table overflow-x-auto">
         <table className="w-full text-sm text-left">
           <thead className="bg-surface-raised">
             <tr>
@@ -540,13 +540,15 @@ function Assignments({
   manage,
   busy,
   save,
+  initialEmployeeId,
 }: {
   data: Library;
   manage: boolean;
   busy: boolean;
   save: Save;
+  initialEmployeeId?: string;
 }) {
-  const [employeeId, setEmployeeId] = useState(''),
+  const [employeeId, setEmployeeId] = useState(initialEmployeeId ?? ''),
     [policyId, setPolicyId] = useState(''),
     [shiftId, setShiftId] = useState(''),
     [effective, setEffective] = useState('');
@@ -623,7 +625,7 @@ function Assignments({
           </Button>
         </form>
       )}
-      <div className="rounded-xl border overflow-auto">
+      <div className="workspace-table overflow-x-auto">
         <table className="w-full text-sm text-left">
           <thead className="bg-surface-raised">
             <tr>
@@ -637,25 +639,29 @@ function Assignments({
             </tr>
           </thead>
           <tbody>
-            {data.assignments.map((a) => (
-              <tr key={a.id} className="border-t">
-                <td className="p-3">
-                  {data.employees.find((e) => e.id === a.employeeId)?.code}
-                </td>
-                <td className="p-3">
-                  {data.policies.find((p) => p.id === a.policyId)?.name}
-                </td>
-                <td className="p-3">
-                  {a.shiftSnapshot.shiftName} · {a.shiftSnapshot.startTime}–
-                  {a.shiftSnapshot.endTime}
-                  <p className="text-xs text-muted-foreground">
-                    {a.shiftSnapshot.timeZone}
-                  </p>
-                </td>
-                <td className="p-3">{dateOnly(a.effectiveFrom)}</td>
-                <td className="p-3">{a.version}</td>
-              </tr>
-            ))}
+            {data.assignments
+              .filter(
+                (a) => !initialEmployeeId || a.employeeId === initialEmployeeId,
+              )
+              .map((a) => (
+                <tr key={a.id} className="border-t">
+                  <td className="p-3">
+                    {data.employees.find((e) => e.id === a.employeeId)?.code}
+                  </td>
+                  <td className="p-3">
+                    {data.policies.find((p) => p.id === a.policyId)?.name}
+                  </td>
+                  <td className="p-3">
+                    {a.shiftSnapshot.shiftName} · {a.shiftSnapshot.startTime}–
+                    {a.shiftSnapshot.endTime}
+                    <p className="text-xs text-muted-foreground">
+                      {a.shiftSnapshot.timeZone}
+                    </p>
+                  </td>
+                  <td className="p-3">{dateOnly(a.effectiveFrom)}</td>
+                  <td className="p-3">{a.version}</td>
+                </tr>
+              ))}
           </tbody>
         </table>
         {!data.assignments.length && (
@@ -739,7 +745,7 @@ function PunchEditor({
 }
 function RawTable({ rows }: { rows: RawPunch[] }) {
   return (
-    <div className="overflow-auto rounded-lg border">
+    <div className="workspace-table overflow-x-auto">
       <table className="w-full text-left text-sm">
         <thead className="bg-surface-raised">
           <tr>
@@ -1084,7 +1090,7 @@ function Register({
         )}
         {query.isError && <p role="alert">{query.error.message}</p>}
         {query.isLoading && <p>Loading register…</p>}
-        <div className="overflow-auto rounded-lg border">
+        <div className="workspace-table overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-surface-raised">
               <tr>
@@ -1237,19 +1243,21 @@ function Regularization({
   reviewAccess,
   busy,
   save,
+  initialCorrectionId,
 }: {
   data: Library;
   requestAccess: boolean;
   reviewAccess: boolean;
   busy: boolean;
   save: Save;
+  initialCorrectionId?: string;
 }) {
   const [employeeId, setEmployeeId] = useState(''),
     [workDate, setWorkDate] = useState(data.today),
     [reason, setReason] = useState(''),
     [explicitAbsent, setExplicitAbsent] = useState(false),
     [punches, setPunches] = useState(emptyPunches);
-  const [selectedId, setSelectedId] = useState(''),
+  const [selectedId, setSelectedId] = useState(initialCorrectionId ?? ''),
     [reviewReason, setReviewReason] = useState('');
   const current = data.corrections.find((r) => r.id === selectedId);
   async function create(e: FormEvent) {
@@ -1504,7 +1512,7 @@ function Monthly({ data }: { data: Library }) {
       {all.isError && <p role="alert">{all.error.message}</p>}
       {!employeeId && all.data && (
         <div className="space-y-3">
-          <div className="overflow-auto rounded-lg border">
+          <div className="workspace-table overflow-x-auto">
             <table className="w-full text-sm text-left">
               <thead className="bg-surface-raised">
                 <tr>
@@ -1618,7 +1626,19 @@ function Monthly({ data }: { data: Library }) {
     </section>
   );
 }
-export function Attendance({ section }: { section?: string }) {
+export function Attendance({
+  section,
+  employeeId,
+  correctionId,
+  month,
+  reviewId,
+}: {
+  section?: string;
+  employeeId?: string;
+  correctionId?: string;
+  month?: string;
+  reviewId?: string;
+}) {
   const access = useAccess(),
     client = useQueryClient(),
     key = ['attendance-library', selected?.company];
@@ -1665,33 +1685,60 @@ export function Attendance({ section }: { section?: string }) {
   }
   if (!access('attendance.read'))
     return <p>Attendance permission is required.</p>;
-  const data = query.data,
+  const data =
+      query.data && employeeId && active === 'assignments'
+        ? {
+            ...query.data,
+            employees: query.data.employees.filter((e) => e.id === employeeId),
+            assignments: query.data.assignments.filter(
+              (a) => a.employeeId === employeeId,
+            ),
+          }
+        : query.data,
     manage = access('attendance.manage');
   return (
     <div className="space-y-5">
-      <header>
-        <h1 className="text-2xl font-bold">Attendance Management</h1>
-        <p className="text-muted-foreground">
-          Configure attendance policies, capture punches, calculate records and
-          review corrections.
-        </p>
-      </header>
-      <nav aria-label="Attendance" className="flex flex-wrap gap-2">
-        {sections.map(([key, label]) => (
-          <Link
-            key={key}
-            href={'/app/attendance?section=' + key}
-            className={
-              'rounded-lg px-3 py-2 text-sm font-medium ' +
-              (key === active
-                ? 'border border-accent/45 bg-accent/20 text-accent'
-                : 'border hover:bg-surface-raised')
-            }
-          >
-            {label}
-          </Link>
-        ))}
+      <PageHeader
+        title="Attendance Management"
+        icon="attendance"
+        subtitle="Capture punches, calculate records, verify exceptions and close attendance periods."
+      />
+      <nav aria-label="Attendance" className="workspace-tabs">
+        {sections
+          .filter(([key]) =>
+            ['policies', 'hierarchy'].includes(active ?? '')
+              ? ['policies', 'hierarchy'].includes(key)
+              : !['policies', 'hierarchy'].includes(key),
+          )
+          .map(([key, label]) => (
+            <Link
+              key={key}
+              href={'/app/attendance?section=' + key}
+              aria-current={key === active ? 'page' : undefined}
+              className="workspace-tab"
+            >
+              {label}
+            </Link>
+          ))}
       </nav>
+      <div className="flex flex-wrap gap-3 text-sm">
+        <Link className="underline" href="/app/time-leave">
+          Time & Leave
+        </Link>
+        {access('attendance.manage') && (
+          <Link className="underline" href="/app/settings">
+            Settings
+          </Link>
+        )}
+        {active === 'assignments' && employeeId && (
+          <Link
+            className="underline"
+            href="/app/attendance?section=assignments"
+          >
+            All assignments
+          </Link>
+        )}
+      </div>
       {message && (
         <p
           role={failed ? 'alert' : 'status'}
@@ -1716,7 +1763,13 @@ export function Attendance({ section }: { section?: string }) {
             />
           )}
           {active === 'assignments' && (
-            <Assignments data={data} manage={manage} busy={busy} save={save} />
+            <Assignments
+              data={data}
+              manage={manage}
+              busy={busy}
+              save={save}
+              initialEmployeeId={employeeId}
+            />
           )}
           {active === 'capture' && (
             <Capture data={data} manage={manage} busy={busy} save={save} />
@@ -1729,6 +1782,7 @@ export function Attendance({ section }: { section?: string }) {
               data={data}
               requestAccess={access('attendance.regularize')}
               reviewAccess={access('attendance.approve')}
+              initialCorrectionId={correctionId}
               busy={busy}
               save={save}
             />
@@ -1741,7 +1795,13 @@ export function Attendance({ section }: { section?: string }) {
             <ApprovalHierarchy busy={busy} save={save} />
           )}
           {active === 'review' && (
-            <MonthlyReview data={data} busy={busy} save={save} />
+            <MonthlyReview
+              data={data}
+              busy={busy}
+              save={save}
+              initialMonth={month}
+              initialReviewId={reviewId}
+            />
           )}
         </>
       )}
