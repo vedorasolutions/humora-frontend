@@ -191,11 +191,13 @@ function Personal({ employee: e }: { employee: Employee }) {
             data={Object.fromEntries(
               [...groups[0], ...groups[2]].map((k) => [
                 k,
-                k === 'firstName'
-                  ? e.firstName
-                  : k === 'lastName'
-                    ? e.lastName
-                    : e.profile[k],
+                k === 'code'
+                  ? e.code
+                  : k === 'firstName'
+                    ? e.firstName
+                    : k === 'lastName'
+                      ? e.lastName
+                      : e.profile[k],
               ]),
             )}
           />
@@ -207,7 +209,7 @@ function Personal({ employee: e }: { employee: Employee }) {
               grade: e.grade?.name,
               shift: e.shift?.name,
               ...Object.fromEntries(
-                groups[1].slice(9).map((k) => [k, e.profile[k]]),
+                groups[1].slice(8).map((k) => [k, e.profile[k]]),
               ),
             }}
           />

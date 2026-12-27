@@ -1,6 +1,6 @@
 'use client';
-import { useRef, useState } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { Suspense, useRef, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import {
@@ -16,6 +16,9 @@ import {
   ChevronDown,
   Sparkle,
   CircleHelp,
+  Bell,
+  Home,
+  CircleUserRound,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -29,7 +32,20 @@ import {
   navigation,
   functionalNavigation,
 } from './navigation';
-import { PeriodPicker, currentMonth, WorkspacePeriodContext } from './month';
+import {
+  PeriodPicker,
+  currentMonth,
+  WorkspacePeriodContext,
+  WorkspacePeriodControlsContext,
+  FinancialYearPicker,
+  fiscalYear,
+  periodRange,
+} from './month';
+import { SidebarNavigation } from './sidebar-navigation';
+import {
+  availableSubMasters,
+  selectedSubMaster,
+} from '../organization/sub-master-sections';
 
 export function useLogout() {
   const router = useRouter();
@@ -49,6 +65,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [small, setSmall] = useState(false);
   const [period, setPeriod] = useState(currentMonth);
+  const year = fiscalYear(periodRange(period).from);
+  const changeFinancialYear = (next: number) => {
+    if (next !== year) setPeriod({ kind: 'month', month: next + '-04' });
+  };
   const drawer = useRef<HTMLDialogElement>(null);
   const { data: auth } = useQuery({
     queryKey: ['auth', 'session'],
@@ -111,71 +131,89 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <span className="grid size-7 shrink-0 place-items-center rounded-lg brand-mark">
             <Sparkle size={16} fill="white" />
           </span>
-          {!compact && <span className="brand-wordmark">HUMORA</span>}
-        </div>
-        <nav
-          aria-label="Workspace"
-          className="flex-1 space-y-0.5 overflow-y-auto px-3 py-4"
-        >
-          {sidebarItems.map(({ title, href, icon: Icon }) => (
-            <Link
-              key={href}
-              title={title}
-              aria-label={title}
-              aria-current={
-                path === href || activeGroup?.href === href ? 'page' : undefined
-              }
-              href={href}
-              onClick={() => drawer.current?.close()}
-              className={'nav-link ' + (compact ? 'justify-center' : '')}
-            >
-              <Icon size={18} />
-              {!compact && title}
-            </Link>
-          ))}
-        </nav>
-        <div className="border-t border-border p-3">
-          <details
-            className="relative"
-            onBlur={closeMenu}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') e.currentTarget.open = false;
-            }}
-          >
-            <summary
-              className="flex items-center gap-2 rounded-lg bg-surface-raised p-2"
-              aria-label="User profile"
-              title="Profile and sign out"
-            >
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary/15 font-medium text-secondary">
-                {auth?.user.name.charAt(0)}
+          {!compact && (
+            <span>
+              <span className="brand-wordmark block leading-tight">HUMORA</span>
+              <span className="block text-xs font-medium tracking-wider text-muted">
+                HRMS
               </span>
-              {!compact && (
-                <>
-                  <span className="min-w-0 flex-1">
-                    <b className="block truncate text-xs">{auth?.user.name}</b>
-                    <span className="block truncate text-[11px] text-muted">
-                      {company}
-                    </span>
-                  </span>
-                  <ChevronsUpDown size={15} />
-                </>
-              )}
-            </summary>
-            <div className="popover bottom-full left-0 mb-2 w-52">
-              <p className="mb-2 break-all p-2 text-xs">{auth?.user.email}</p>
-              <Button
-                className="w-full"
-                variant="outline"
-                disabled={logout.isPending}
-                onClick={() => logout.mutate()}
-              >
-                <LogOut size={15} />
-                Sign out
-              </Button>
-            </div>
-          </details>
+            </span>
+          )}
         </div>
+        {platform ? (
+          <nav
+            aria-label="Workspace"
+            className="flex-1 space-y-1 overflow-y-auto px-3 py-4"
+          >
+            {sidebarItems.map(({ title, href, icon: Icon }) => (
+              <Link
+                key={href}
+                href={href}
+                title={title}
+                aria-current={path === href ? 'page' : undefined}
+                className={'nav-link ' + (compact ? 'justify-center' : '')}
+                onClick={() => drawer.current?.close()}
+              >
+                <Icon size={18} /> {!compact && title}
+              </Link>
+            ))}
+          </nav>
+        ) : (
+          <Suspense fallback={null}>
+            <SidebarNavigation
+              permissions={context.data?.permissions ?? []}
+              hasReports={hasReports}
+              compact={compact}
+              onNavigate={() => drawer.current?.close()}
+            />
+          </Suspense>
+        )}
+        {platform && (
+          <div className="border-t border-border p-3">
+            <details
+              className="relative"
+              onBlur={closeMenu}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') e.currentTarget.open = false;
+              }}
+            >
+              <summary
+                className="flex items-center gap-2 rounded-lg bg-surface-raised p-2"
+                aria-label="User profile"
+                title="Profile and sign out"
+              >
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary/15 font-medium text-secondary">
+                  {auth?.user.name.charAt(0)}
+                </span>
+                {!compact && (
+                  <>
+                    <span className="min-w-0 flex-1">
+                      <b className="block truncate text-xs">
+                        {auth?.user.name}
+                      </b>
+                      <span className="block truncate text-[11px] text-muted">
+                        {company}
+                      </span>
+                    </span>
+                    <ChevronsUpDown size={15} />
+                  </>
+                )}
+              </summary>
+              <div className="popover bottom-full left-0 mb-2 w-52">
+                <p className="mb-2 break-all p-2 text-xs">{auth?.user.email}</p>
+                <Button
+                  className="w-full"
+                  variant="outline"
+                  disabled={logout.isPending}
+                  onClick={() => logout.mutate()}
+                >
+                  <LogOut size={15} />
+                  Sign out
+                </Button>
+              </div>
+            </details>
+          </div>
+        )}
       </>
     );
   }
@@ -184,7 +222,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <aside
         className={
           'sticky top-0 z-20 hidden h-dvh shrink-0 flex-col bg-sidebar workspace-sidebar min-[960px]:flex ' +
-          (small ? 'w-20' : 'w-[16%] min-w-47 max-w-60')
+          (small ? 'w-20' : 'w-[17%] min-w-50 max-w-68')
         }
       >
         {sidebar(small)}
@@ -204,7 +242,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {sidebar(false)}
       </dialog>
       <div className="min-w-0 flex-1">
-        <header className="workspace-header relative z-30 flex min-h-19 flex-wrap items-center gap-3 border-b border-border px-4 py-3 sm:px-7">
+        <header className="workspace-header sticky top-0 z-30 flex min-h-16 flex-wrap items-center gap-3 border-b border-border px-4 py-3 sm:px-7">
           {selected && (
             <div className="flex w-full flex-wrap items-center gap-3 text-sm">
               <span className="rounded-lg bg-accent/10 px-3 py-2 font-semibold text-accent">
@@ -243,173 +281,269 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <PanelLeft size={19} />
           </button>
 
-          <div className="min-w-0 flex-1">
-            <p className="neon-heading truncate font-semibold tracking-tight sm:text-lg">
-              <span className="hidden sm:inline">Welcome back, </span>
-              {auth.user.name.split(' ')[0]}
-              <span className="hidden sm:inline">!</span>
-            </p>
-            <p className="truncate text-xs text-muted">
-              <span className="hidden sm:inline">
-                {date.toLocaleDateString('en-US', {
-                  weekday: 'short',
-                  month: 'short',
-                  day: 'numeric',
-                  year: 'numeric',
-                })}{' '}
-                ·{' '}
-              </span>
-              {company}
-            </p>
-          </div>
-          <details
-            className="relative hidden md:block"
-            onBlur={closeMenu}
-            key={path + 'search'}
-            onToggle={(e) => {
-              if (e.currentTarget.open)
-                e.currentTarget.querySelector('input')?.focus();
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') e.currentTarget.open = false;
-            }}
-          >
-            <summary className="flex h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-xs text-muted xl:w-64">
-              <Search size={14} />
-              Search pages…
-            </summary>
-            <div className="popover right-0 mt-2 w-64">
-              <input
-                type="search"
-                aria-label="Find a page"
-                className="field mb-1 w-full"
-                placeholder="Find a page"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-              {results.map((i) => (
-                <Link
-                  key={i.href}
-                  className="nav-link"
-                  href={i.href}
-                  onClick={(e) => {
-                    e.currentTarget.closest('details')?.removeAttribute('open');
-                    setSearch('');
-                  }}
+          {platform ? (
+            <>
+              <div className="min-w-0 flex-1">
+                <p className="neon-heading truncate font-semibold tracking-tight sm:text-lg">
+                  <span className="hidden sm:inline">Welcome back, </span>
+                  {auth.user.name.split(' ')[0]}
+                  <span className="hidden sm:inline">!</span>
+                </p>
+                <p className="truncate text-xs text-muted">
+                  <span className="hidden sm:inline">
+                    {date.toLocaleDateString('en-US', {
+                      weekday: 'short',
+                      month: 'short',
+                      day: 'numeric',
+                      year: 'numeric',
+                    })}{' '}
+                    ·{' '}
+                  </span>
+                  {company}
+                </p>
+              </div>
+              <details
+                className="relative hidden md:block"
+                onBlur={closeMenu}
+                key={path + 'search'}
+                onToggle={(e) => {
+                  if (e.currentTarget.open)
+                    e.currentTarget.querySelector('input')?.focus();
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') e.currentTarget.open = false;
+                }}
+              >
+                <summary className="flex h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-xs text-muted xl:w-64">
+                  <Search size={14} />
+                  Search pages…
+                </summary>
+                <div className="popover right-0 mt-2 w-64">
+                  <input
+                    type="search"
+                    aria-label="Find a page"
+                    className="field mb-1 w-full"
+                    placeholder="Find a page"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                  {results.map((i) => (
+                    <Link
+                      key={i.href}
+                      className="nav-link"
+                      href={i.href}
+                      onClick={(e) => {
+                        e.currentTarget
+                          .closest('details')
+                          ?.removeAttribute('open');
+                        setSearch('');
+                      }}
+                    >
+                      {i.title}
+                    </Link>
+                  ))}
+                  {!results.length && (
+                    <p className="p-2 text-muted">No matching pages</p>
+                  )}
+                </div>
+              </details>
+              <details
+                className="relative"
+                onBlur={closeMenu}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') e.currentTarget.open = false;
+                }}
+              >
+                <summary
+                  aria-label="Quick actions"
+                  className="flex h-9 items-center gap-1 rounded-lg border border-accent/60 px-2 text-xs font-medium text-accent"
                 >
-                  {i.title}
-                </Link>
-              ))}
-              {!results.length && (
-                <p className="p-2 text-muted">No matching pages</p>
+                  <Plus size={15} />
+                  <span className="hidden sm:inline">Quick Actions</span>
+                  <ChevronDown size={13} />
+                </summary>
+                <div className="popover right-0 mt-2 w-52">
+                  {sidebarItems
+                    .filter((i) => i.href !== current?.href)
+                    .reverse()
+                    .slice(0, 5)
+                    .map((i) => (
+                      <Link
+                        key={i.href}
+                        href={i.href}
+                        className="nav-link"
+                        onClick={(e) => {
+                          e.currentTarget
+                            .closest('details')
+                            ?.removeAttribute('open');
+                        }}
+                      >
+                        <i.icon size={15} />
+                        {i.title}
+                      </Link>
+                    ))}
+                </div>
+              </details>
+              <ThemeToggle className="shrink-0" />
+              <details
+                className="relative hidden min-[960px]:block"
+                onBlur={closeMenu}
+              >
+                <summary aria-label="Help" className="flex text-muted">
+                  <CircleHelp size={18} />
+                </summary>
+                <p className="popover right-0 mt-3 w-64 !p-4">
+                  Use the sidebar to open pages available to your account.
+                  Select your profile at the bottom to sign out.
+                </p>
+              </details>
+              <PeriodPicker period={period} onChange={setPeriod} />
+            </>
+          ) : (
+            <>
+              <div className="min-w-0 flex-1">
+                <Suspense
+                  fallback={<span className="text-sm">{current?.title}</span>}
+                >
+                  <WorkspaceBreadcrumb
+                    permissions={context.data?.permissions ?? []}
+                    title={current?.title ?? 'Dashboard'}
+                    group={
+                      activeGroup?.href === path
+                        ? undefined
+                        : activeGroup?.title
+                    }
+                  />
+                </Suspense>
+              </div>
+              <FinancialYearPicker year={year} onChange={changeFinancialYear} />
+              {path !== '/app' && (
+                <PeriodPicker period={period} onChange={setPeriod} />
               )}
-            </div>
-          </details>
-          <details
-            className="relative"
-            onBlur={closeMenu}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') e.currentTarget.open = false;
-            }}
-          >
-            <summary
-              aria-label="Quick actions"
-              className="flex h-9 items-center gap-1 rounded-lg border border-accent/60 px-2 text-xs font-medium text-accent"
-            >
-              <Plus size={15} />
-              <span className="hidden sm:inline">Quick Actions</span>
-              <ChevronDown size={13} />
-            </summary>
-            <div className="popover right-0 mt-2 w-52">
-              {sidebarItems
-                .filter((i) => i.href !== current?.href)
-                .reverse()
-                .slice(0, 5)
-                .map((i) => (
-                  <Link
-                    key={i.href}
-                    href={i.href}
-                    className="nav-link"
-                    onClick={(e) => {
-                      e.currentTarget
-                        .closest('details')
-                        ?.removeAttribute('open');
-                    }}
+              <Link
+                href="/app/approvals"
+                title="Pending approvals"
+                aria-label="Pending approvals"
+                className="grid size-9 place-items-center rounded-lg hover:bg-surface-raised text-muted"
+              >
+                <Bell size={20} />
+              </Link>
+              <ThemeToggle className="shrink-0" />
+              <details
+                className="relative border-l border-border pl-3"
+                onBlur={closeMenu}
+              >
+                <summary
+                  className="flex items-center gap-2 text-sm"
+                  aria-label="User profile"
+                >
+                  <CircleUserRound size={23} className="text-accent" />
+                  <span className="hidden sm:inline">{auth.user.name}</span>
+                  <ChevronDown size={14} />
+                </summary>
+                <div className="popover top-full right-0 mt-3 w-56">
+                  <p className="px-2 py-1 text-sm font-medium">
+                    {auth.user.name}
+                  </p>
+                  <p className="mb-2 px-2 text-xs text-muted break-all">
+                    {auth.user.email}
+                  </p>
+                  <Button
+                    className="w-full"
+                    variant="outline"
+                    disabled={logout.isPending}
+                    onClick={() => logout.mutate()}
                   >
-                    <i.icon size={15} />
-                    {i.title}
-                  </Link>
-                ))}
-            </div>
-          </details>
-          <ThemeToggle className="shrink-0" />
-          <details
-            className="relative hidden min-[960px]:block"
-            onBlur={closeMenu}
-          >
-            <summary aria-label="Help" className="flex text-muted">
-              <CircleHelp size={18} />
-            </summary>
-            <p className="popover right-0 mt-3 w-64 !p-4">
-              Use the sidebar to open pages available to your account. Select
-              your profile at the bottom to sign out.
-            </p>
-          </details>
-          <PeriodPicker period={period} onChange={setPeriod} />
+                    <LogOut size={15} /> Sign out
+                  </Button>
+                </div>
+              </details>
+            </>
+          )}
         </header>
         <WorkspacePeriodContext.Provider value={period}>
-          <div className="mx-auto max-w-[1600px] p-4 xl:p-6">
-            {platform ? (
-              children
-            ) : context.isError ? (
-              <div role="alert">
-                Unable to load workspace.{' '}
-                <Button onClick={() => context.refetch()}>Retry</Button>
-              </div>
-            ) : !context.data ? (
-              <p role="status">Loading workspace…</p>
-            ) : path === '/app/team' && team.isPending ? (
-              <p role="status">Checking team access…</p>
-            ) : !current ? (
-              <p role="alert">
-                This page is unavailable for your account.{' '}
-                <Link href="/app" className="underline">
-                  Return to dashboard
-                </Link>
-              </p>
-            ) : (
-              <WorkspaceContext.Provider
-                value={{ ...context.data, hasReports }}
-              >
-                {path !== '/app' && (
-                  <nav
-                    aria-label="Breadcrumb"
-                    className="mb-3 flex items-center gap-2 text-xs text-muted"
-                  >
-                    <Link href="/app" className="hover:text-accent">
-                      Home
-                    </Link>
-                    <span aria-hidden="true">/</span>
-                    {activeGroup && activeGroup.href !== current.href && (
-                      <>
-                        <Link
-                          href={activeGroup.href}
-                          className="hover:text-accent"
-                        >
-                          {activeGroup.title}
-                        </Link>
-                        <span aria-hidden="true">/</span>
-                      </>
-                    )}
-                    <span aria-current="page">{current.title}</span>
-                  </nav>
-                )}
-                <div key={auth.session.id}>{children}</div>
-              </WorkspaceContext.Provider>
-            )}
-          </div>
+          <WorkspacePeriodControlsContext.Provider
+            value={{ changePeriod: setPeriod, changeFinancialYear }}
+          >
+            <div className="mx-auto max-w-[1600px] p-4 xl:p-6">
+              {platform ? (
+                children
+              ) : context.isError ? (
+                <div role="alert">
+                  Unable to load workspace.{' '}
+                  <Button onClick={() => context.refetch()}>Retry</Button>
+                </div>
+              ) : !context.data ? (
+                <p role="status">Loading workspace…</p>
+              ) : path === '/app/team' && team.isPending ? (
+                <p role="status">Checking team access…</p>
+              ) : !current ? (
+                <p role="alert">
+                  This page is unavailable for your account.{' '}
+                  <Link href="/app" className="underline">
+                    Return to dashboard
+                  </Link>
+                </p>
+              ) : (
+                <WorkspaceContext.Provider
+                  value={{ ...context.data, hasReports }}
+                >
+                  <div key={auth.session.id}>{children}</div>
+                </WorkspaceContext.Provider>
+              )}
+            </div>
+          </WorkspacePeriodControlsContext.Provider>
         </WorkspacePeriodContext.Provider>
       </div>
     </div>
+  );
+}
+
+function WorkspaceBreadcrumb({
+  permissions,
+  title,
+  group,
+}: {
+  permissions: string[];
+  title: string;
+  group?: string;
+}) {
+  const path = usePathname();
+  const section = useSearchParams().get('section');
+  const options = availableSubMasters((permission) =>
+    permissions.includes('tenant.' + permission),
+  );
+  const active = selectedSubMaster(options, section);
+  const pageTitle =
+    path === '/app/sub-master'
+      ? (active?.title ?? 'Sub Master')
+      : path === '/app/salary-setup' && section === 'structures'
+        ? 'Salary Structure'
+        : path === '/app/attendance' && section === 'policies'
+          ? 'Attendance Master'
+          : title;
+  return (
+    <nav
+      className="flex min-w-0 items-center gap-2 text-sm text-muted"
+      aria-label="Breadcrumb"
+    >
+      <Link href="/app" className="flex items-center gap-2 hover:text-accent">
+        <Home size={17} className="shrink-0" />
+        <span className="hidden sm:inline">Home</span>
+      </Link>
+      <span>/</span>
+      {group && group !== pageTitle && (
+        <>
+          <span className="hidden lg:inline">{group}</span>
+          <span className="hidden lg:inline">/</span>
+        </>
+      )}
+      <span
+        aria-current="page"
+        className="truncate font-medium text-foreground"
+      >
+        {pageTitle}
+      </span>
+    </nav>
   );
 }

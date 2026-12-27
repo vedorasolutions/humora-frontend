@@ -48,7 +48,42 @@ type Policy = Master & {
   prorationMode: string;
   totalFormulas: Record<string, string>;
 };
+type SalaryType = 'Monthly' | 'Daily' | 'Hourly';
+type StructureSetup = {
+  salaryType: SalaryType;
+  standardDays: number;
+  hoursPerDay: number;
+  cashAllowed: boolean;
+  components: Record<
+    'basic' | 'hra' | 'conveyance' | 'specialAllowance',
+    string
+  >;
+};
+type PayrollSetup = {
+  paymentMode: 'Bank Transfer' | 'Cash';
+  pfApplicable: boolean;
+  esicApplicable: boolean;
+  professionalTax: boolean;
+  tdsApplicable: boolean;
+  taxRegime: '' | 'Old' | 'New';
+  policyReason: string;
+  identifiers: Record<string, string>;
+};
+const emptyStructureSetup: StructureSetup = {
+  salaryType: 'Monthly',
+  standardDays: 26,
+  hoursPerDay: 8,
+  cashAllowed: false,
+  components: { basic: '', hra: '', conveyance: '', specialAllowance: '' },
+};
+const earningFields = [
+  ['basic', 'Basic Salary'],
+  ['hra', 'HRA'],
+  ['conveyance', 'Conveyance Allowance'],
+  ['specialAllowance', 'Special Allowance'],
+] as const;
 type Structure = Master & {
+  setup?: StructureSetup;
   policy: Policy;
   policyId: string;
   lines: {
@@ -65,6 +100,8 @@ type Employee = {
   status: string;
 };
 type Result = {
+  structureSetup?: StructureSetup;
+  payrollSetup?: PayrollSetup;
   currency: string;
   gross: string;
   employeeDeductions: string;
@@ -78,6 +115,7 @@ type Result = {
     name: string;
     category: Category;
     amount: string;
+    unitAmount?: string;
     proratable: boolean;
   }[];
 };
@@ -557,6 +595,7 @@ function StructureMaster({
 }) {
   const [base, setBase] = useState(emptyBase);
   const [policyId, setPolicyId] = useState('');
+  const [setup, setSetup] = useState<StructureSetup>(emptyStructureSetup);
   const [lines, setLines] = useState<
     { componentId: string; bindings: Record<string, Binding> }[]
   >([]);
@@ -590,9 +629,10 @@ function StructureMaster({
   }
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (await save('/structures', { ...base, policyId, lines })) {
+    if (await save('/structures', { ...base, policyId, lines, setup })) {
       setBase(emptyBase);
       setLines([]);
+      setSetup(emptyStructureSetup);
     }
   }
   return (
@@ -614,6 +654,85 @@ function StructureMaster({
                 .map((p) => ({ value: p.id, label: title(p) }))}
             />
           </Label>
+          <section className="rounded-xl border border-border bg-surface/70 p-4 space-y-3">
+            <h3 className="font-semibold">Salary type and payment policy</h3>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Label name="Salary Type *">
+                <Select
+                  value={setup.salaryType}
+                  onChange={(value) =>
+                    setSetup((old) => ({
+                      ...old,
+                      salaryType: value as SalaryType,
+                    }))
+                  }
+                  options={['Monthly', 'Daily', 'Hourly'].map((value) => ({
+                    value,
+                    label: value,
+                  }))}
+                />
+              </Label>
+              {setup.salaryType !== 'Monthly' && (
+                <Label name="Standard days per month">
+                  <input
+                    className={field}
+                    type="number"
+                    min={1}
+                    max={31}
+                    required
+                    value={setup.standardDays}
+                    onChange={(e) =>
+                      setSetup((old) => ({
+                        ...old,
+                        standardDays: Number(e.target.value),
+                      }))
+                    }
+                  />
+                </Label>
+              )}
+              {setup.salaryType === 'Hourly' && (
+                <Label name="Standard hours per day">
+                  <input
+                    className={field}
+                    type="number"
+                    min={0.1}
+                    max={24}
+                    step="0.1"
+                    required
+                    value={setup.hoursPerDay}
+                    onChange={(e) =>
+                      setSetup((old) => ({
+                        ...old,
+                        hoursPerDay: Number(e.target.value),
+                      }))
+                    }
+                  />
+                </Label>
+              )}
+              <Label name="Allowed payment modes">
+                <Select
+                  value={setup.cashAllowed ? 'cash' : 'bank'}
+                  onChange={(value) =>
+                    setSetup((old) => ({
+                      ...old,
+                      cashAllowed: value === 'cash',
+                    }))
+                  }
+                  options={[
+                    { value: 'bank', label: 'Bank Transfer' },
+                    { value: 'cash', label: 'Bank Transfer / Cash' },
+                  ]}
+                />
+              </Label>
+            </div>
+            {setup.salaryType !== 'Monthly' && (
+              <p className="text-xs text-muted">
+                Daily and hourly rates use a working-day policy with earnings
+                proration. Standard days and hours determine the nominal monthly
+                salary; payroll uses verified attendance.
+              </p>
+            )}
+          </section>
           <div className="flex items-end gap-2">
             <div className="flex-1">
               <Label name="Add component">
@@ -669,9 +788,18 @@ function StructureMaster({
                     type="button"
 
                     variant="outline"
-                    onClick={() =>
-                      setLines(lines.filter((_, i) => i !== index))
-                    }
+                    onClick={() => {
+                      setLines(lines.filter((_, i) => i !== index));
+                      setSetup((old) => ({
+                        ...old,
+                        components: Object.fromEntries(
+                          Object.entries(old.components).map(([key, value]) => [
+                            key,
+                            value === component?.code ? '' : value,
+                          ]),
+                        ) as StructureSetup['components'],
+                      }));
+                    }}
                   >
                     Remove
                   </Button>
@@ -775,7 +903,62 @@ function StructureMaster({
               </div>
             );
           })}
-          <Button type="submit" disabled={busy || !lines.length}>
+          <section className="rounded-xl border border-border bg-surface/70 p-4 space-y-3">
+            <h3 className="font-semibold">Salary structure fields</h3>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {earningFields.map(([key, label]) => (
+                <Label key={key} name={label + (key === 'basic' ? ' *' : '')}>
+                  <Select
+                    value={setup.components[key]}
+                    onChange={(value) =>
+                      setSetup((old) => ({
+                        ...old,
+                        components: { ...old.components, [key]: value },
+                      }))
+                    }
+                    required={key === 'basic'}
+                    placeholder={
+                      key === 'basic'
+                        ? 'Select earning component'
+                        : 'Not configured (zero)'
+                    }
+                    options={lines
+                      .map((line) =>
+                        data.components.find(
+                          (component) => component.id === line.componentId,
+                        ),
+                      )
+                      .filter(
+                        (component): component is Component =>
+                          !!component && component.category === 'EARNING',
+                      )
+                      .map((component) => ({
+                        value: component.code,
+                        label: component.name + ' · ' + component.code,
+                      }))}
+                  />
+                </Label>
+              ))}
+              <Label name="Gross Salary">
+                <input
+                  className={field}
+                  readOnly
+                  value="Calculated from earnings"
+                />
+              </Label>
+              <Label name="CTC">
+                <input
+                  className={field}
+                  readOnly
+                  value="Calculated using CTC policy"
+                />
+              </Label>
+            </div>
+          </section>
+          <Button
+            type="submit"
+            disabled={busy || !lines.length || !setup.components.basic}
+          >
             Save structure version
           </Button>
         </form>
@@ -784,7 +967,8 @@ function StructureMaster({
         rows={data.structures}
         details={(s) => (
           <>
-            {s.policy.name} · {s.policy.currency}
+            {s.policy.name} · {s.policy.currency} ·{' '}
+            {s.setup?.salaryType ?? 'Monthly'}
             <p className="text-muted-foreground">
               {s.lines.map((l) => l.component.code).join(', ')}
             </p>
@@ -796,6 +980,7 @@ function StructureMaster({
                 const s = data.structures.find((r) => r.id === id)!;
                 setBase({ code: s.code, name: s.name, effectiveFrom: '' });
                 setPolicyId(s.policyId);
+                setSetup(s.setup ?? emptyStructureSetup);
                 setLines(
                   s.lines.map((l) => ({
                     componentId: l.componentId,
@@ -810,13 +995,27 @@ function StructureMaster({
   );
 }
 function Breakdown({ result }: { result: Result }) {
+  const named = earningFields.map(([key, label]) => {
+    const code = result.structureSetup?.components[key];
+    const aliases: Record<string, string[]> = {
+      basic: ['BASIC', 'BASIC_SALARY'],
+      hra: ['HRA'],
+      conveyance: ['CONVEYANCE', 'CONVEYANCE_ALLOWANCE'],
+      specialAllowance: ['SPECIAL', 'SPECIAL_ALLOWANCE'],
+    };
+    const component = result.components.find((item) =>
+      result.structureSetup ? item.code === code : aliases[key].includes(item.code),
+    );
+    return [label, component?.amount ?? '0.00'];
+  });
   const summary = [
-    ['Gross earnings', result.gross],
+    ...named,
+    ['Gross Salary', result.gross],
     ['Employee deductions', result.employeeDeductions],
     ['Employer contributions', result.employerContributions],
     ['Other CTC costs', result.otherCtc],
     ['Net salary', result.net],
-    ['Monthly CTC', result.monthlyCtc],
+    ['CTC (Monthly)', result.monthlyCtc],
     ['Annual CTC', result.annualCtc],
   ];
   return (
@@ -831,6 +1030,44 @@ function Breakdown({ result }: { result: Result }) {
           </div>
         ))}
       </div>
+      {result.payrollSetup && (
+        <section className="rounded-xl border border-border p-4">
+          <h3 className="mb-3 font-semibold">Payment and statutory setup</h3>
+          <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ['Payment Mode', result.payrollSetup.paymentMode],
+              [
+                'PF Applicable',
+                result.payrollSetup.pfApplicable ? 'Yes' : 'No',
+              ],
+              ['PF Number', result.payrollSetup.identifiers.pfNumber],
+              ['UAN Number', result.payrollSetup.identifiers.uan],
+              [
+                'ESIC Applicable',
+                result.payrollSetup.esicApplicable ? 'Yes' : 'No',
+              ],
+              ...(result.payrollSetup.esicApplicable
+                ? [['ESIC Number', result.payrollSetup.identifiers.esic]]
+                : []),
+              [
+                'Professional Tax',
+                result.payrollSetup.professionalTax ? 'Yes' : 'No',
+              ],
+              [
+                'TDS Applicable',
+                result.payrollSetup.tdsApplicable ? 'Yes' : 'No',
+              ],
+              ['Tax Regime', result.payrollSetup.taxRegime],
+              ['PAN Number', result.payrollSetup.identifiers.pan],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-xs text-muted">{label}</dt>
+                <dd className="mt-1 break-words font-medium">{value || '—'}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
       <div className="workspace-table overflow-x-auto">
         <table className="w-full text-sm text-left">
           <thead className="bg-surface-raised">
@@ -892,6 +1129,25 @@ function SalaryForm({
       ]),
     ),
   );
+  const priorSetup = revision?.result.payrollSetup;
+  const can = useAccess();
+  const [pay, setPay] = useState({
+    paymentMode: priorSetup?.paymentMode ?? '',
+    pfApplicable: priorSetup ? (priorSetup.pfApplicable ? 'Yes' : 'No') : '',
+    esicApplicable: priorSetup
+      ? priorSetup.esicApplicable
+        ? 'Yes'
+        : 'No'
+      : '',
+    professionalTax: priorSetup?.professionalTax ? 'Yes' : 'No',
+    tdsApplicable: priorSetup ? (priorSetup.tdsApplicable ? 'Yes' : 'No') : '',
+    taxRegime: String(priorSetup?.taxRegime ?? ''),
+    policyReason: priorSetup?.policyReason ?? '',
+    pfNumber: '',
+    uan: '',
+    esic: '',
+    pan: '',
+  });
   const [result, setResult] = useState<Result>();
   const [error, setError] = useState('');
   const [calculating, setCalculating] = useState(false);
@@ -950,7 +1206,18 @@ function SalaryForm({
     if (
       await save(
         revision ? '/assignments/' + revision.id + '/revise' : '/assignments',
-        { ...payload(), employeeId, reason },
+        {
+          ...payload(),
+          employeeId,
+          reason,
+          payrollSetup: {
+            ...pay,
+            pfApplicable: pay.pfApplicable === 'Yes',
+            esicApplicable: pay.esicApplicable === 'Yes',
+            professionalTax: pay.professionalTax === 'Yes',
+            tdsApplicable: pay.tdsApplicable === 'Yes',
+          },
+        },
       )
     ) {
       setReason('');
@@ -1025,10 +1292,59 @@ function SalaryForm({
           />
         </Label>
       </div>
+      {structure && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <Label name="Salary Type">
+            <input
+              className={field}
+              readOnly
+              value={structure.setup?.salaryType ?? 'Monthly'}
+            />
+          </Label>
+          <Label name="Gross Salary">
+            <input
+              className={field}
+              readOnly
+              value={
+                result
+                  ? result.currency + ' ' + result.gross
+                  : 'Calculated on simulation'
+              }
+            />
+          </Label>
+          <Label name="CTC">
+            <input
+              className={field}
+              readOnly
+              value={
+                result
+                  ? result.currency + ' ' + result.monthlyCtc
+                  : 'Calculated on simulation'
+              }
+            />
+          </Label>
+        </div>
+      )}
       {Object.keys(inputTypes).length > 0 && (
         <div className="grid gap-3 md:grid-cols-3">
           {Object.entries(inputTypes).map(([key, type]) => (
-            <Label key={key} name={key.replaceAll('_', ' ')}>
+            <Label
+              key={key}
+              name={
+                earningFields.find(([role]) => {
+                  const componentCode = structure?.setup?.components[role];
+                  return structure?.lines.some(
+                    (line) =>
+                      line.component.code === componentCode &&
+                      Object.values(line.bindings).length === 1 &&
+                      Object.values(line.bindings).some(
+                        (binding) =>
+                          'input' in binding && binding.input === key,
+                      ),
+                  );
+                })?.[1] ?? key.replaceAll('_', ' ')
+              }
+            >
               <input
                 className={field}
                 required={type !== 'list'}
@@ -1048,6 +1364,115 @@ function SalaryForm({
             </Label>
           ))}
         </div>
+      )}
+      {assignment && (
+        <section className="rounded-xl border border-border bg-surface/70 p-4 space-y-4">
+          <h3 className="font-semibold">Payment and statutory fields</h3>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <Label name="Payment Mode *">
+              <Select
+                value={pay.paymentMode}
+                onChange={(value) =>
+                  setPay((old) => ({ ...old, paymentMode: value }))
+                }
+                options={[
+                  { value: 'Bank Transfer', label: 'Bank Transfer' },
+                  ...(structure?.setup?.cashAllowed
+                    ? [{ value: 'Cash', label: 'Cash' }]
+                    : []),
+                ]}
+              />
+            </Label>
+            {(
+              [
+                ['pfApplicable', 'PF Applicable *'],
+                ['esicApplicable', 'ESIC Applicable *'],
+                ['professionalTax', 'Professional Tax'],
+                ['tdsApplicable', 'TDS Applicable *'],
+              ] as const
+            ).map(([key, label]) => (
+              <Label key={key} name={label}>
+                <Select
+                  value={pay[key]}
+                  onChange={(value) =>
+                    setPay((old) => ({ ...old, [key]: value }))
+                  }
+                  required={key !== 'professionalTax'}
+                  options={['Yes', 'No'].map((value) => ({
+                    value,
+                    label: value,
+                  }))}
+                />
+              </Label>
+            ))}
+            {pay.tdsApplicable === 'Yes' && (
+              <Label name="Tax Regime *">
+                <Select
+                  value={pay.taxRegime}
+                  onChange={(value) =>
+                    setPay((old) => ({ ...old, taxRegime: value }))
+                  }
+                  options={['Old', 'New'].map((value) => ({
+                    value,
+                    label: value,
+                  }))}
+                />
+              </Label>
+            )}
+            {can('employees.private') &&
+              (
+                [
+                  ...(pay.pfApplicable === 'Yes'
+                    ? [
+                        { key: 'pfNumber', label: 'PF Number', max: 28 },
+                        { key: 'uan', label: 'UAN Number (optional)', max: 12 },
+                      ]
+                    : []),
+                  ...(pay.esicApplicable === 'Yes'
+                    ? [{ key: 'esic', label: 'ESIC Number', max: 10 }]
+                    : []),
+                  { key: 'pan', label: 'PAN Number', max: 10 },
+                ] as {
+                  key: 'pfNumber' | 'uan' | 'esic' | 'pan';
+                  label: string;
+                  max: number;
+                }[]
+              ).map(({ key, label, max }) => (
+                <Label name={label} key={key}>
+                  <input
+                    className={field + ' uppercase'}
+                    value={pay[key]}
+                    maxLength={max}
+                    autoComplete="off"
+                    placeholder={priorSetup?.identifiers[key] ?? ''}
+                    onChange={(e) =>
+                      setPay((old) => ({
+                        ...old,
+                        [key]: e.target.value.toUpperCase(),
+                      }))
+                    }
+                  />
+                </Label>
+              ))}
+          </div>
+          <p className="text-xs text-muted">
+            Statutory amounts are calculated using approved effective-dated
+            payroll rules. Identifiers are encrypted and masked. Missing
+            applicable identifiers and bank details must be completed before
+            payroll.
+          </p>
+          <Label name="Applicable statutory policy / approved exception *">
+            <textarea
+              className={field}
+              required
+              maxLength={500}
+              value={pay.policyReason}
+              onChange={(e) =>
+                setPay((old) => ({ ...old, policyReason: e.target.value }))
+              }
+            />
+          </Label>
+        </section>
       )}
       {assignment && (
         <Label name="Assignment or revision reason">
@@ -1455,32 +1880,26 @@ export function SalarySetup({
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Salary Setup"
+        title={active === 'structures' ? 'Salary Structure' : active === 'assignments' ? 'Employee Salary Setup' : 'Salary Setup'}
         icon="payroll"
         subtitle="Build salary structures, simulate monthly amounts and approve employee salary revisions."
       />
       <nav className="workspace-tabs" aria-label="Salary setup">
-        {sections
-          .filter(([key]) =>
-            ['assignments', 'approvals'].includes(active ?? '')
-              ? key === active
-              : !['assignments', 'approvals'].includes(key),
-          )
-          .map(([key, label]) => (
-            <Link
-              key={key}
-              href={'/app/salary-setup?section=' + key}
-              aria-current={key === active ? 'page' : undefined}
-              className="workspace-tab"
-            >
-              {label}
-            </Link>
-          ))}
+        {sections.map(([key, label]) => (
+          <Link
+            key={key}
+            href={'/app/salary-setup?section=' + key}
+            aria-current={key === active ? 'page' : undefined}
+            className="workspace-tab"
+          >
+            {label}
+          </Link>
+        ))}
       </nav>
       <div className="flex flex-wrap gap-3 text-sm">
         {active === 'assignments' && (
-          <Link className="underline" href="/app/people">
-            People
+          <Link className="underline" href="/app/masters">
+            Employee Master
           </Link>
         )}
         {active === 'assignments' && employeeId && (

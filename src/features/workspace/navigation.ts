@@ -9,6 +9,8 @@ import {
   ListChecks,
   ChartColumn,
   Settings,
+  Database,
+  ListTree,
 } from 'lucide-react';
 import { createContext, useContext } from 'react';
 
@@ -38,7 +40,25 @@ export function navigation(permissions: string[], hasReports = false) {
     has('branches.manage') ||
     has('roles.read');
   return [
-    { href: '/app', title: 'Home', icon: LayoutDashboard, visible: true },
+    { href: '/app', title: 'Dashboard', icon: LayoutDashboard, visible: true },
+    {
+      href: '/app/financial-year',
+      title: 'Financial Year',
+      icon: CalendarDays,
+      visible: true,
+    },
+    {
+      href: '/app/masters',
+      title: 'Employee Master',
+      icon: Database,
+      visible: overview,
+    },
+    {
+      href: '/app/sub-master',
+      title: 'Sub Master',
+      icon: ListTree,
+      visible: has('organization.manage') || has('branches.manage'),
+    },
     {
       href: '/app/organization',
       title: 'Organization',
@@ -152,7 +172,7 @@ export function navigation(permissions: string[], hasReports = false) {
     },
     {
       href: '/app/settings',
-      title: 'Settings',
+      title: 'Company Configuration',
       icon: Settings,
       visible:
         admin ||
@@ -170,6 +190,9 @@ export function navigation(permissions: string[], hasReports = false) {
 
 export const functionalGroups = [
   { href: '/app', children: [] },
+  { href: '/app/financial-year', children: [] },
+  { href: '/app/masters', children: [] },
+  { href: '/app/sub-master', children: [] },
   { href: '/app/self-service', children: [] },
   {
     href: '/app/people',

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 export const workModes = ['Office', 'Remote', 'Hybrid'] as const;
 export const branchList = '/tenant-admin/branches/manage';
 
-export function useOrganizationData<T>(path: string) {
+export function useOrganizationData<T>(path: string, enabled = true) {
   const session = useQuery({
     queryKey: ['auth', 'session'],
     queryFn: getSession,
@@ -16,7 +16,7 @@ export function useOrganizationData<T>(path: string) {
   return useQuery({
     queryKey: ['organization', session.data?.session.id, path],
     queryFn: () => apiRequest<T>(path),
-    enabled: !!session.data,
+    enabled: !!session.data && enabled,
     ...(path.startsWith('/self-service') || path.startsWith('/workspace/')
       ? { staleTime: 0, gcTime: 0, refetchOnWindowFocus: true }
       : {}),

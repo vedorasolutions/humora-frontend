@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { PageHeader, StatusBadge, useList } from '@/components/ui/workspace';
@@ -12,21 +12,21 @@ import {
   value,
 } from '../organization/shared';
 import { Documents } from './documents';
-import { Entries, Onboarding } from './onboarding';
+import { Onboarding } from './onboarding';
+import { employeeField, formPath, type FormSettings } from './form-fields';
 import {
   binary,
   download,
-  groups,
-  sections,
-  label,
+  masterGroups,
+  masterSections,
   full,
   initial,
   link,
   useSave,
   type Row,
   type Detail,
+  type Item,
 } from './shared';
-const base = '/app/employees';
 export function Photo({ row, path }: { row: Row; path?: string }) {
   const [src, set] = useState('');
   useEffect(() => {
@@ -61,26 +61,34 @@ export function Employees({
   create,
   edit,
   failed,
+  embedded = false,
 }: {
   id?: string;
   create?: string;
   edit?: string;
   failed?: string;
+  embedded?: boolean;
 }) {
   const can = useAccess();
   if (!can('employees.read')) return <p>Directory access required.</p>;
   if (create && can('employees.manage')) return <Onboarding />;
-  return <Directory id={id} edit={!!edit} failed={!!failed} />;
+  return (
+    <Directory id={id} edit={!!edit} failed={!!failed} embedded={embedded} />
+  );
 }
 function Directory({
   id,
   edit,
   failed,
+  embedded,
 }: {
   id?: string;
   edit: boolean;
   failed: boolean;
+  embedded: boolean;
 }) {
+  const base = usePathname();
+  const directory = base === '/app/masters' ? base + '?records=1' : base;
   const can = useAccess(),
     query = useOrganizationData<Row[]>('/employees');
   const [status, filter] = useState(''),
@@ -122,7 +130,7 @@ function Directory({
     ) : (
       <p>
         Employee unavailable.{' '}
-        <Link className={link} href={base}>
+        <Link className={link} href={directory}>
           Return to directory
         </Link>
       </p>
@@ -148,33 +156,49 @@ function Directory({
       </select>
     );
   }
+  const actions = (
+    <>
+      {can('employees.export') && (
+        <Button
+          variant="outline"
+          onClick={() => download('/employees/export', 'employees.csv')}
+        >
+          Export all CSV
+        </Button>
+      )}
+      {!embedded && can('employees.manage') && (
+        <Link
+          className="rounded-lg neon-button px-4 py-2.5 text-sm font-medium"
+          href={base + '?create=1'}
+        >
+          Add employee
+        </Link>
+      )}
+    </>
+  );
   return (
     <main>
-      <PageHeader
-        icon="people"
-        title="Employees"
-        subtitle={rows.length + ' employees in view'}
-      >
-        <div className="flex items-center gap-3">
-          {can('employees.export') && (
-            <Button
-              variant="outline"
-              onClick={() => download('/employees/export', 'employees.csv')}
-            >
-              Export all CSV
-            </Button>
-          )}
-          {can('employees.manage') && (
-            <Link
-              className="rounded-lg neon-button px-4 py-2.5 text-sm font-medium"
-              href={base + '?create=1'}
-            >
-              Add employee
-            </Link>
-          )}
-        </div>
-      </PageHeader>
+      {!embedded && (
+        <PageHeader
+          icon="people"
+          title={base === '/app/masters' ? 'Employee Master' : 'Employees'}
+          subtitle={rows.length + ' employees in view'}
+        >
+          {actions}
+        </PageHeader>
+      )}
       <section className="panel">
+        {embedded && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h2>
+              Employee records{' '}
+              <span className="ml-2 text-xs text-muted">
+                {rows.length} in view
+              </span>
+            </h2>
+            <div className="flex gap-2">{actions}</div>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {list.controls}
           {selectFilter(
@@ -265,6 +289,17 @@ function Directory({
                           Edit
                         </Link>
                       )}
+                      {can('salary.read') && (
+                        <Link
+                          className={link + ' ml-2 whitespace-nowrap'}
+                          href={
+                            '/app/salary-setup?section=assignments&employeeId=' +
+                            r.id
+                          }
+                        >
+                          Salary Setup
+                        </Link>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -285,12 +320,18 @@ function Profile({
   edit: boolean;
   failed: boolean;
 }) {
+  const base = usePathname();
   const can = useAccess(),
     router = useRouter(),
     save = useSave();
   const path = '/employees/' + row.id,
     url = base + '?id=' + row.id;
   const q = useOrganizationData<Detail>(path);
+  const config = useOrganizationData<FormSettings>(formPath);
+  const separationTypes = useOrganizationData<Item[]>(
+    '/employees/separation-types',
+    can('employees.separate'),
+  );
   const [tab, open] = useState('Overview'),
     [action, change] = useState('');
   if (q.error || !q.data) return <Loading error={q.error} retry={q.refetch} />;
@@ -306,6 +347,43 @@ function Profile({
     gradeId: d.grade?.name,
     shiftId: d.shift?.name,
     bankId: d.bank?.name,
+    bankName: d.bank?.name,
+    bankBranchId: d.bankBranch?.name,
+    categoryId: d.category?.name,
+    qualificationId: d.qualification?.name,
+    reportingManager: d.hiddenManager
+      ? 'Outside branch scope'
+      : full(row.manager),
+    departmentHead: full(d.departmentHead),
+    id: row.id,
+    revision: String(d.revision),
+    status: row.status,
+    lastWorkingDate: d.lastWorkingDate?.slice(0, 10),
+    separationType: d.separationType,
+    reason: d.reason,
+    photo: row.photo ? 'Uploaded' : 'Not uploaded',
+    profile: 'Structured employee profile',
+    secrets:
+      d.masked && Object.keys(d.masked).length ? 'Restricted · masked' : '—',
+    officialEmail: d.portalEmail || info.officialEmail,
+    totalExperience:
+      info.experienceLevel === 'Experienced'
+        ? (info.experienceYears || '0') +
+          ' years, ' +
+          (info.experienceMonths || '0') +
+          ' months'
+        : info.experienceLevel === 'Fresher'
+          ? 'Fresher'
+          : '—',
+    academicScore:
+      info.academicScoreType === 'Not applicable'
+        ? 'Not applicable'
+        : info.academicScore
+          ? info.academicScore +
+            (info.academicScoreType === 'CGPA'
+              ? ' / ' + (info.academicScoreScale || '10') + ' CGPA'
+              : '%')
+          : '—',
   };
   const choices: Record<string, string[]> = {
     Active: ['Notice Period', 'Inactive', 'Separated'],
@@ -315,15 +393,14 @@ function Profile({
   };
   const tabs = [
     'Overview',
-    ...sections.slice(0, 4),
-    'Education and previous experience',
+    ...masterSections.slice(0, 4),
     'Documents',
     'Employment history',
     ...(can('salary.read') || can('attendance.read') || can('leave.manage')
       ? ['Assignments']
       : []),
   ];
-  const group = sections.indexOf(tab);
+  const group = masterSections.indexOf(tab);
   const eligible = ['Active', 'Notice Period'].includes(row.status);
   return (
     <main>
@@ -332,7 +409,10 @@ function Profile({
         title={full(row)}
         subtitle={row.code + ' · ' + row.branch.name}
       >
-        <Link className={link} href={base}>
+        <Link
+          className={link}
+          href={base === '/app/masters' ? base + '?records=1' : base}
+        >
           All employees
         </Link>
       </PageHeader>
@@ -347,6 +427,15 @@ function Profile({
             Edit profile
           </Link>
         )}
+        {can('salary.read') && (
+          <Link
+            className="rounded-lg border border-border px-3 py-2 text-sm text-accent hover:bg-surface-raised"
+            href={'/app/salary-setup?section=assignments&employeeId=' + row.id}
+          >
+            Salary Setup
+          </Link>
+        )}
+
         {can('employees.lifecycle') &&
           (choices[row.status] ?? [])
             .filter((k) => k !== 'Separated' || can('employees.separate'))
@@ -371,7 +460,7 @@ function Profile({
         {tabs
           .filter(
             (t) =>
-              (t !== sections[3] || can('employees.private')) &&
+              (t !== masterSections[2] || can('employees.private')) &&
               (t !== 'Documents' || can('documents.read')),
           )
           .map((t) => (
@@ -429,22 +518,39 @@ function Profile({
           )}
           {group >= 0 && (
             <dl className="grid gap-4 sm:grid-cols-3">
-              {groups[group].map((k) => (
-                <div key={k}>
-                  <dt className="text-muted">{label(k)}</dt>
-                  <dd className="whitespace-pre-line break-words">
-                    {labels[k] || d.masked?.[k] || info[k] || '—'}
-                  </dd>
-                </div>
-              ))}
+              {masterGroups[group]
+                .filter((k) => {
+                  const field = employeeField(k, config.data);
+                  return (
+                    field.visible &&
+                    (!field.privateField || can('employees.private')) &&
+                    (k !== 'reason' || can('employees.separate')) &&
+                    (k !== 'previousEmployer' ||
+                      info.experienceLevel === 'Experienced') &&
+                    (![
+                      'institution',
+                      'course',
+                      'specialization',
+                      'passingYear',
+                      'academicScore',
+                    ].includes(k) ||
+                      d.qualification?.code !== 'NONE')
+                  );
+                })
+                .map((k) => (
+                  <div key={k}>
+                    <dt className="text-muted">
+                      {employeeField(k, config.data).label}
+                    </dt>
+                    <dd className="whitespace-pre-line break-words">
+                      {labels[k] || d.masked?.[k] || info[k] || '—'}
+                    </dd>
+                  </div>
+                ))}
             </dl>
           )}
           {tab === 'Assignments' && <EmployeeAssignments employeeId={row.id} />}
-          {tab === tabs[5] &&
-            ['education', 'experience'].map((k) => (
-              <Entries key={k} name={k} value={info[k]} />
-            ))}
-          {tab === tabs[7] && (
+          {tab === 'Employment history' && (
             <>
               {d.lastWorkingDate && (
                 <p>
@@ -504,7 +610,19 @@ function Profile({
             <>
               <label>
                 Separation type
-                <input name="separationType" required className="field" />
+                <select
+                  name="separationType"
+                  required
+                  className="field"
+                  defaultValue=""
+                >
+                  <option value="">Select separation type</option>
+                  {separationTypes.data?.map((item) => (
+                    <option key={item.id} value={item.name}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
               </label>
               <label>
                 Restricted reason

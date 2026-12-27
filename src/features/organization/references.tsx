@@ -12,16 +12,14 @@ import {
   value,
 } from './shared';
 
-const labels = {
-  branches: 'branch',
-  departments: 'department',
-  designations: 'designation',
-  grades: 'grade',
-  'employment-types': 'employment type',
-  banks: 'bank',
-  shifts: 'shift',
-};
-export type ReferenceKind = keyof typeof labels;
+import type { FormSettings } from '../people/form-fields';
+import {
+  referenceLabels as labels,
+  referenceField,
+  referenceFormPath,
+  type ReferenceKind,
+} from './reference-fields';
+export type { ReferenceKind } from './reference-fields';
 export interface Branch {
   id: string;
   code: string;
@@ -39,18 +37,29 @@ interface Reference {
   description?: string | null;
   startTime?: string;
   endTime?: string;
+  bankId?: string;
+  parentId?: string;
 }
 function status(row: Reference) {
   return row.status ?? (row.active ? 'ACTIVE' : 'INACTIVE');
 }
 
-function Head({ department }: { department: Reference }) {
+function Head({
+  department,
+  readOnly = false,
+}: {
+  department: Reference;
+  readOnly?: boolean;
+}) {
   const query = useOrganizationData<Row[]>('/employees');
   const change = useOrganizationChange();
   const [open, set] = useState(false);
   const current = query.data?.find(
     (r) => r.headsDepartmentId === department.id,
   );
+  if (query.error) return <span className="text-muted">Unavailable</span>;
+  if (!query.data) return <span className="text-muted">Loading…</span>;
+  if (readOnly) return <span>{current ? full(current) : 'Unassigned'}</span>;
   return (
     <>
       <Button
@@ -60,7 +69,7 @@ function Head({ department }: { department: Reference }) {
           set(true);
         }}
       >
-        Head · {full(current)}
+        {current ? full(current) : 'Assign head'}
       </Button>
       {open && (
         <Editor
@@ -114,16 +123,48 @@ export function References({
   title: string;
 }) {
   const branch = kind === 'branches';
+  const bankBranch = kind === 'bank-branches';
+  const parentKind =
+    kind === 'states' ? 'countries' : kind === 'cities' ? 'states' : undefined;
+  const parents = useOrganizationData<Reference[]>(
+    '/organization/employee-lookups/' + (parentKind ?? 'countries'),
+    !!parentKind,
+  );
+  const banks = useOrganizationData<Reference[]>(
+    '/organization/banks',
+    bankBranch,
+  );
+  const configuration = useOrganizationData<FormSettings>(
+    referenceFormPath(kind),
+  );
+  const field = (key: string) => referenceField(kind, key, configuration.data);
   const can = useAccess();
   const heads =
     kind === 'departments' &&
     can('employees.read') &&
     can('employees.manage') &&
-    (can('members.read_all') || can('branches.manage'));
+    (can('members.read_all') || can('branches.manage')) &&
+    field('head').visible;
   const shift = kind === 'shifts';
-  const optional = kind === 'banks' || kind === 'employment-types';
   const hasDescription = !branch && kind !== 'banks';
-  const path = branch ? '/tenant-admin/branches' : '/organization/' + kind;
+  const showDescription = hasDescription && field('description').visible;
+  const showAddress = branch && field('address').visible;
+  const showCode = field('code').visible;
+  const path = branch
+    ? '/tenant-admin/branches'
+    : '/organization/' +
+      ([
+        'employee-categories',
+        'qualifications',
+        'separation-types',
+        'bank-branches',
+        'countries',
+        'states',
+        'cities',
+      ].includes(kind)
+        ? 'employee-lookups/'
+        : '') +
+      kind;
   const query = useOrganizationData<Reference[]>(branch ? branchList : path);
   const change = useOrganizationChange();
   const [editor, setEditor] = useState<Reference | null | undefined>();
@@ -140,6 +181,9 @@ export function References({
     'Search ' + title.toLowerCase(),
   );
   const label = labels[kind];
+  const fieldLabel = label.charAt(0).toUpperCase() + label.slice(1);
+  const nameLabel = field('name').label;
+  const codeLabel = field('code').label;
   const [view, setView] = useState(false);
   function open(row: Reference | null, readOnly = false) {
     setView(readOnly);
@@ -159,19 +203,29 @@ export function References({
       active,
       ...(hasDescription ? { description: row.description } : {}),
       ...(shift ? { startTime: row.startTime, endTime: row.endTime } : {}),
+      ...(bankBranch ? { bankId: row.bankId } : {}),
+      ...(parentKind ? { parentId: row.parentId } : {}),
     };
   }
   function save(form: FormData) {
     const body = fields(
       {
         name: value(form, 'name'),
-        code: value(form, 'code').toUpperCase() || null,
-        address: value(form, 'address') || null,
-        description: value(form, 'description') || null,
+        code: showCode
+          ? value(form, 'code').toUpperCase() || null
+          : (editor?.code ?? null),
+        address: showAddress
+          ? value(form, 'address') || null
+          : (editor?.address ?? null),
+        description: showDescription
+          ? value(form, 'description') || null
+          : (editor?.description ?? null),
+        bankId: value(form, 'bankId'),
+        parentId: value(form, 'parentId'),
         startTime: value(form, 'startTime'),
         endTime: value(form, 'endTime'),
       },
-      editor ? status(editor) === 'ACTIVE' : form.has('active'),
+      value(form, 'status') === 'ACTIVE',
     );
     change.mutate(
       {
@@ -182,8 +236,16 @@ export function References({
       { onSuccess: () => setEditor(undefined) },
     );
   }
+  if (!configuration.data || configuration.error)
+    return (
+      <Loading error={configuration.error} retry={configuration.refetch} />
+    );
   if (!query.data || query.error)
     return <Loading error={query.error} retry={query.refetch} />;
+  if (parentKind && (!parents.data || parents.error))
+    return <Loading error={parents.error} retry={parents.refetch} />;
+  if (bankBranch && (!banks.data || banks.error))
+    return <Loading error={banks.error} retry={banks.refetch} />;
   return (
     <section className="panel">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -192,7 +254,7 @@ export function References({
           <span className="ml-1 text-xs text-muted">{query.data.length}</span>
         </h2>
         <Button disabled={change.isPending} onClick={() => open(null)}>
-          Add {label}
+          Add {fieldLabel}
         </Button>
       </div>
       <div className="flex flex-wrap items-center gap-x-3">
@@ -219,13 +281,21 @@ export function References({
           <table className="w-full min-w-[680px] text-left text-sm">
             <thead className="text-xs text-muted">
               <tr>
-                <th className="py-3">Name</th>
-                <th>Code</th>
-                {shift && <th>Local time</th>}
-                {(branch || hasDescription) && (
-                  <th>{branch ? 'Address' : 'Description'}</th>
+                <th className="py-3">{nameLabel}</th>
+                {showCode && <th>{codeLabel}</th>}
+                {bankBranch && <th>{field('bankId').label}</th>}
+                {parentKind && <th>{field('parentId').label}</th>}
+                {shift && (
+                  <>
+                    <th>{field('startTime').label}</th>
+                    <th>{field('endTime').label}</th>
+                  </>
                 )}
-                <th>Status</th>
+                {heads && <th>{field('head').label}</th>}
+                {(showAddress || showDescription) && (
+                  <th>{field(branch ? 'address' : 'description').label}</th>
+                )}
+                <th>{field('status').label}</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -245,20 +315,43 @@ export function References({
                         {row.name}
                       </button>
                     </td>
-                    <td className="max-w-32 text-muted">{row.code || '—'}</td>
-                    {shift && (
-                      <td className="whitespace-nowrap">
-                        {row.startTime} – {row.endTime}
-                        {row.endTime &&
-                          row.startTime &&
-                          row.endTime < row.startTime && (
-                            <span className="block text-xs text-accent">
-                              Next day
-                            </span>
-                          )}
+                    {showCode && (
+                      <td className="max-w-32 text-muted">{row.code || '—'}</td>
+                    )}
+                    {parentKind && (
+                      <td>
+                        {parents.data?.find(
+                          (parent) => parent.id === row.parentId,
+                        )?.name ?? '—'}
                       </td>
                     )}
-                    {(branch || hasDescription) && (
+                    {bankBranch && (
+                      <td>
+                        {banks.data?.find((bank) => bank.id === row.bankId)
+                          ?.name ?? '—'}
+                      </td>
+                    )}
+                    {shift && (
+                      <>
+                        <td className="whitespace-nowrap">{row.startTime}</td>
+                        <td className="whitespace-nowrap">
+                          {row.endTime}
+                          {row.endTime &&
+                            row.startTime &&
+                            row.endTime < row.startTime && (
+                              <span className="block text-xs text-accent">
+                                Next day
+                              </span>
+                            )}
+                        </td>
+                      </>
+                    )}
+                    {heads && (
+                      <td>
+                        <Head department={row} />
+                      </td>
+                    )}
+                    {(showAddress || showDescription) && (
                       <td className="max-w-60 whitespace-pre-line text-muted">
                         {row.address || row.description || '—'}
                       </td>
@@ -275,7 +368,6 @@ export function References({
                         >
                           Edit
                         </Button>
-                        {heads && <Head department={row} />}
                         <ConfirmButton
                           label={action}
                           message={action + ' ' + row.name + '?'}
@@ -308,14 +400,14 @@ export function References({
       {editor !== undefined && (
         <Editor
           readOnly={view}
-          title={(view ? 'View ' : editor ? 'Edit ' : 'Add ') + label}
+          title={(view ? 'View ' : editor ? 'Edit ' : 'Add ') + fieldLabel}
           onClose={() => setEditor(undefined)}
           onSave={save}
           pending={change.isPending}
           error={change.error}
         >
           <label>
-            Name
+            {nameLabel}
             <input
               name="name"
               className="field"
@@ -324,22 +416,73 @@ export function References({
               required
             />
           </label>
-          <label>
-            Code{optional ? ' (optional)' : ''}
-            <input
-              className="field uppercase"
-              name="code"
-              required={!optional}
-              maxLength={64}
-              defaultValue={editor?.code ?? ''}
-              pattern="[A-Za-z0-9][A-Za-z0-9_\-]*"
-              title="Letters, numbers, underscores and hyphens"
-            />
-          </label>
+          {showCode && (
+            <label>
+              {codeLabel}
+              {field('code').required ? '' : ' (optional)'}
+              <input
+                className="field uppercase"
+                name="code"
+                required={field('code').required}
+                maxLength={bankBranch ? 11 : 64}
+                defaultValue={editor?.code ?? ''}
+                pattern={
+                  bankBranch
+                    ? '[A-Za-z]{4}0[A-Za-z0-9]{6}'
+                    : '[A-Za-z0-9][A-Za-z0-9_\\-]*'
+                }
+                title="Letters, numbers, underscores and hyphens"
+              />
+            </label>
+          )}
+          {parentKind && (
+            <label>
+              {field('parentId').label}
+              <select
+                name="parentId"
+                required
+                className="field"
+                defaultValue={editor?.parentId ?? ''}
+              >
+                <option value="">
+                  Select {field('parentId').label.toLowerCase()}
+                </option>
+                {parents.data
+                  ?.filter(
+                    (parent) => parent.active || parent.id === editor?.parentId,
+                  )
+                  .map((parent) => (
+                    <option value={parent.id} key={parent.id}>
+                      {parent.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
+          {bankBranch && (
+            <label>
+              {field('bankId').label}
+              <select
+                name="bankId"
+                className="field"
+                required
+                defaultValue={editor?.bankId ?? ''}
+              >
+                <option value="">Select bank</option>
+                {banks.data
+                  ?.filter((bank) => bank.active || bank.id === editor?.bankId)
+                  .map((bank) => (
+                    <option key={bank.id} value={bank.id}>
+                      {bank.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
           {shift && (
             <>
               <label>
-                Start time
+                {field('startTime').label}
                 <input
                   type="time"
                   className="field"
@@ -349,7 +492,7 @@ export function References({
                 />
               </label>
               <label>
-                End time
+                {field('endTime').label}
                 <input
                   type="time"
                   className="field"
@@ -363,38 +506,53 @@ export function References({
               </p>
             </>
           )}
-          {branch && (
+          {showAddress && (
             <label className="sm:col-span-2">
-              Address
+              {field('address').label}
               <textarea
                 className="field"
                 name="address"
+                required={field('address').required}
                 maxLength={500}
                 defaultValue={editor?.address ?? ''}
               />
             </label>
           )}
-          {hasDescription && (
+          {showDescription && (
             <label className="sm:col-span-2">
-              Description
+              {field('description').label}
               <textarea
                 className="field"
                 name="description"
+                required={field('description').required}
                 maxLength={500}
                 defaultValue={editor?.description ?? ''}
               />
             </label>
           )}
-          {view && editor && (
-            <p>
-              Status <StatusBadge status={status(editor)} />
+          {heads && editor && view && (
+            <div className="sm:col-span-2">
+              <p className="mb-1.5">{field('head').label}</p>
+              <Head department={editor} readOnly />
+            </div>
+          )}
+          {heads && !editor && (
+            <p className="text-xs text-muted sm:col-span-2">
+              A department head can be assigned after the department is created
+              and employees are assigned to it.
             </p>
           )}
-          {!editor && (
-            <label>
-              <input type="checkbox" name="active" defaultChecked /> Active
-            </label>
-          )}
+          <label>
+            {field('status').label}
+            <select
+              className="field"
+              name="status"
+              defaultValue={editor ? status(editor) : 'ACTIVE'}
+            >
+              <option value="ACTIVE">Active</option>
+              <option value="INACTIVE">Inactive</option>
+            </select>
+          </label>
         </Editor>
       )}
     </section>

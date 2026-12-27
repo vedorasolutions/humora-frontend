@@ -77,6 +77,53 @@ export function currentMonth(): WorkspacePeriod {
 export const WorkspacePeriodContext =
   createContext<WorkspacePeriod>(currentMonth());
 
+export function fiscalYear(date: Date) {
+  return date.getMonth() >= 3 ? date.getFullYear() : date.getFullYear() - 1;
+}
+
+export function fiscalYearLabel(year: number) {
+  return 'FY ' + year + '–' + String(year + 1).slice(-2);
+}
+
+export const WorkspacePeriodControlsContext = createContext<{
+  changePeriod: (period: WorkspacePeriod) => void;
+  changeFinancialYear: (year: number) => void;
+}>({ changePeriod: () => {}, changeFinancialYear: () => {} });
+
+export function useWorkspacePeriodControls() {
+  return useContext(WorkspacePeriodControlsContext);
+}
+
+export function FinancialYearPicker({
+  year,
+  onChange,
+}: {
+  year: number;
+  onChange: (year: number) => void;
+}) {
+  const current = fiscalYear(new Date());
+  const years = [
+    ...new Set([
+      year,
+      ...Array.from({ length: 11 }, (_, i) => current - 6 + i),
+    ]),
+  ].sort((a, b) => b - a);
+  return (
+    <select
+      aria-label="Select financial year"
+      className="field h-9 px-3 py-1.5 text-xs"
+      value={year}
+      onChange={(event) => onChange(Number(event.target.value))}
+    >
+      {years.map((value) => (
+        <option key={value} value={value}>
+          {fiscalYearLabel(value)}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 export function useWorkspacePeriod() {
   return useContext(WorkspacePeriodContext);
 }
@@ -84,13 +131,24 @@ export function useWorkspacePeriod() {
 export function PeriodPicker({
   period,
   onChange,
+  showRange = false,
 }: {
   period: WorkspacePeriod;
   onChange: (value: WorkspacePeriod) => void;
+  showRange?: boolean;
 }) {
   const { from, next } = periodRange(period);
   const last = new Date(next);
   last.setDate(last.getDate() - 1);
+  const display = (value: Date) =>
+    value.toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+  const label = showRange
+    ? display(from) + ' – ' + display(last)
+    : periodLabel(period);
   const [year, setYear] = useState(from.getFullYear());
   const [mode, setMode] = useState<WorkspacePeriod['kind']>(period.kind);
   const [start, setStart] = useState(dateKey(from));
@@ -149,11 +207,11 @@ export function PeriodPicker({
       }}
     >
       <summary
-        aria-label={'Select dashboard period, ' + periodLabel(period)}
+        aria-label={'Select dashboard period, ' + label}
         className="flex h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-xs hover:border-accent"
       >
         <CalendarDays size={14} className="shrink-0 text-accent" />
-        <span className="truncate">{periodLabel(period)}</span>
+        <span className="truncate">{label}</span>
         <ChevronDown size={13} className="shrink-0 text-muted" />
       </summary>
       <div className="popover right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] p-3">

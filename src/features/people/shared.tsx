@@ -66,7 +66,13 @@ export async function download(path: string, name: string, preview = false) {
   }
 }
 export const link = 'text-sm text-accent hover:underline';
-export type Item = { id: string; name: string };
+export type Item = {
+  id: string;
+  name: string;
+  code?: string;
+  departmentId?: string;
+  bankId?: string;
+};
 export type Person = {
   id: string;
   firstName: string;
@@ -86,6 +92,13 @@ export type Row = Person & {
 };
 export type Fields = Record<string, string>;
 export type Detail = Person & {
+  photo?: boolean;
+  category?: Item;
+  qualification?: Item;
+  bankBranch?: Item;
+  bankBranchId?: string;
+  departmentHead?: Person;
+
   profile: Fields;
   masked?: Fields;
   revision: number;
@@ -105,8 +118,8 @@ export type Detail = Person & {
 export const full = (p?: Person) =>
   p ? [p.firstName, p.lastName].filter(Boolean).join(' ') : '—';
 export const groups = [
-  'firstName middleName lastName preferredName mobile personalEmail officialEmail alternatePhone birthDate gender maritalStatus bloodGroup nationality',
-  'code joiningDate branchId departmentId designationId employmentTypeId gradeId managerId shiftId workMode probationDate confirmationDate contractStart contractEnd',
+  'code firstName middleName lastName preferredName mobile personalEmail officialEmail alternatePhone birthDate gender maritalStatus bloodGroup nationality',
+  'joiningDate branchId departmentId designationId employmentTypeId gradeId managerId shiftId workMode probationDate confirmationDate contractStart contractEnd',
   'currentAddress permanentAddress emergencyName relationship emergencyPhone emergencyName2 relationship2 emergencyPhone2',
   'bankId accountHolder accountNumber ifsc accountType pan uan esic',
 ].map((g) => g.split(' '));
@@ -117,6 +130,67 @@ export const sections = [
   'Bank and identifiers',
   'Review and submit',
 ];
+// Employee Master uses the approved field list. The legacy groups above
+// still support existing self-service profiles and historical values.
+export const masterGroups = [
+  [
+    'code',
+    'firstName',
+    'mobile',
+    'lastName',
+    'photo',
+    'id',
+    'profile',
+    'secrets',
+    'revision',
+  ],
+  [
+    'joiningDate',
+    'status',
+    'lastWorkingDate',
+    'separationType',
+    'reason',
+    'branchId',
+    'departmentId',
+    'designationId',
+    'gradeId',
+    'employmentTypeId',
+    'shiftId',
+    'managerId',
+    'departmentHead',
+    'categoryId',
+    'reportingManager',
+    'probationPeriod',
+    'confirmationDate',
+    'officialEmail',
+  ],
+  [
+    'bankId',
+    'bankName',
+    'accountHolder',
+    'accountNumber',
+    'ifsc',
+    'bankBranchId',
+  ],
+  [
+    'qualificationId',
+    'institution',
+    'course',
+    'specialization',
+    'passingYear',
+    'academicScore',
+    'previousEmployer',
+    'totalExperience',
+  ],
+];
+export const masterSections = [
+  'Personal information',
+  'Employment information',
+  'Bank details',
+  'Qualification and experience',
+  'Review and submit',
+];
+
 export const dates = [
   'joiningDate',
   'birthDate',
@@ -126,9 +200,31 @@ export const dates = [
   'contractEnd',
 ];
 const labels: Fields = {
-  managerId: 'Reporting manager',
   birthDate: 'Date of birth',
-  ifsc: 'IFSC',
+  id: 'Employee ID',
+  status: 'Employment Status',
+  lastWorkingDate: 'Date of Leaving',
+  reason: 'Separation Reason',
+  photo: 'Employee Photo',
+  profile: 'Profile Data',
+  secrets: 'Protected Employee Secrets',
+  revision: 'Revision Number',
+  categoryId: 'Employee Category',
+  managerId: 'Manager',
+  reportingManager: 'Reporting Manager',
+  departmentHead: 'Department Head',
+  officialEmail: 'Portal Email',
+  probationPeriod: 'Probation Period',
+  bankId: 'Bank',
+  bankName: 'Bank Name',
+  bankBranchId: 'Branch Name',
+  qualificationId: 'Highest Qualification',
+  institution: 'University / Institute',
+  passingYear: 'Passing Year',
+  academicScore: 'Percentage / CGPA',
+  totalExperience: 'Total Experience',
+
+  ifsc: 'IFSC Code',
   uan: 'UAN',
   pan: 'PAN',
   esic: 'ESIC',
@@ -147,10 +243,18 @@ export const label = (k: string) =>
 export function initial(row?: Detail) {
   if (!row) return {};
   const out: Fields = { ...row.profile, revision: String(row.revision) };
-  for (const k of groups.flat()) {
+  for (const k of [
+    ...groups.flat(),
+    'categoryId',
+    'qualificationId',
+    'bankBranchId',
+  ]) {
     const v: unknown = Reflect.get(row, k);
     if (typeof v === 'string') out[k] = dates.includes(k) ? v.slice(0, 10) : v;
   }
   if (row.headsDepartmentId) out.head = 'yes';
+  if (row.portalEmail && !out.officialEmail)
+    out.officialEmail = row.portalEmail;
+
   return out;
 }

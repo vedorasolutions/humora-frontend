@@ -1,19 +1,14 @@
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/workspace';
 import { useAccess } from '../workspace/navigation';
-import {
-  Loading,
-  message,
-  useOrganizationData,
-  workModes,
-} from '../organization/shared';
+import { Loading, message, useOrganizationData } from '../organization/shared';
 import {
   dates,
-  groups,
-  sections,
+  masterGroups,
+  masterSections,
   label,
   link,
   initial,
@@ -22,12 +17,7 @@ import {
   type Detail,
   type Item,
 } from './shared';
-const choices: Record<string, readonly string[]> = {
-  workMode: workModes,
-  gender: ['Female', 'Male', 'Non-binary', 'Prefer not to say'],
-  maritalStatus: ['Single', 'Married', 'Divorced', 'Widowed', 'Other'],
-  accountType: ['Savings', 'Current', 'Other'],
-};
+import { employeeField, formPath, type FormSettings } from './form-fields';
 export function Entries({
   name,
   value,
@@ -92,98 +82,489 @@ export function Entries({
   );
 }
 export function Onboarding({ row }: { row?: Detail }) {
+  const base = usePathname();
   const router = useRouter(),
     can = useAccess(),
     save = useSave();
   const masters =
     useOrganizationData<Record<string, Item[]>>('/employees/masters');
+  const configuration = useOrganizationData<FormSettings>(formPath);
+  const codePreview = useOrganizationData<{ preview: string }>(
+    '/employees/code-preview',
+    !row,
+  );
   const [step, go] = useState(0),
-    [data, set] = useState<Fields>(() => initial(row)),
-    [same, copy] = useState(false),
+    [data, set] = useState<Fields>(() => ({
+      experienceLevel: 'Fresher',
+      experienceYears: '0',
+      experienceMonths: '0',
+      academicScoreScale: '10',
+      ...initial(row),
+    })),
     [photo, picture] = useState<File>();
-  const back = '/app/employees' + (row ? '?id=' + row.id : '');
+  const back =
+    base +
+    (row ? '?id=' + row.id : base === '/app/masters' ? '?records=1' : '');
   if (!masters.data || masters.error)
     return <Loading error={masters.error} retry={masters.refetch} />;
+  if (!configuration.data || configuration.error)
+    return (
+      <Loading error={configuration.error} retry={configuration.refetch} />
+    );
   const options = masters.data;
+  const settings = configuration.data;
   const privateAccess = can('employees.private');
-  const keys = (i: number) => (i === 3 && !privateAccess ? [] : groups[i]);
+  const qualification = options.qualificationId?.find(
+    (item) => item.id === data.qualificationId,
+  );
+  const formalQualification =
+    !!data.qualificationId && qualification?.code !== 'NONE';
+  const experienced = data.experienceLevel === 'Experienced';
+  const employmentStatus =
+    row?.status ??
+    (data.joiningDate &&
+    data.joiningDate > new Intl.DateTimeFormat('sv-SE').format(new Date())
+      ? 'Upcoming'
+      : 'Active');
+  const departmentHead = options.departmentHead?.find(
+    (item) => item.departmentId === data.departmentId,
+  );
+  const keys = (i: number) =>
+    masterGroups[i].filter((key) => {
+      const field = employeeField(key, settings);
+      if (!field.visible || (field.privateField && !privateAccess))
+        return false;
+      if (['lastWorkingDate', 'separationType', 'reason'].includes(key))
+        return (
+          !!row?.lastWorkingDate &&
+          (key === 'lastWorkingDate' || row.status === 'Separated') &&
+          (key !== 'reason' || can('employees.separate'))
+        );
+      if (
+        [
+          'institution',
+          'course',
+          'specialization',
+          'passingYear',
+          'academicScore',
+        ].includes(key)
+      )
+        return formalQualification;
+      if (key === 'previousEmployer') return experienced;
+      return true;
+    });
   function update(key: string, v: string) {
     set((old) => ({
       ...old,
       [key]: v,
-      ...(key === 'currentAddress' && same ? { permanentAddress: v } : {}),
+      ...(key === 'departmentId' && v !== old.departmentId ? { head: '' } : {}),
+      ...(key === 'academicScoreType' ? { academicScore: '' } : {}),
+      ...(key === 'bankId' && v !== old.bankId
+        ? { bankBranchId: 'none', ifsc: '' }
+        : {}),
+      ...(key === 'ifsc'
+        ? {
+            bankBranchId:
+              options.bankBranchId?.find(
+                (item) =>
+                  item.bankId === old.bankId && item.code === v.toUpperCase(),
+              )?.id ?? 'none',
+          }
+        : {}),
+      ...(key === 'bankBranchId' && v !== 'none'
+        ? {
+            ifsc:
+              options.bankBranchId?.find((item) => item.id === v)?.code ??
+              old.ifsc,
+          }
+        : {}),
+
+      ...(key === 'qualificationId' &&
+      options.qualificationId?.find((item) => item.id === v)?.code === 'NONE'
+        ? {
+            institution: '',
+            course: '',
+            specialization: '',
+            passingYear: '',
+            academicScoreType: '',
+            academicScore: '',
+            academicScoreScale: '10',
+          }
+        : {}),
+      ...(key === 'experienceLevel' && v === 'Fresher'
+        ? { previousEmployer: '', experienceYears: '0', experienceMonths: '0' }
+        : {}),
     }));
   }
+  function display(k: string): string {
+    switch (k) {
+      case 'officialEmail':
+        return row?.portalEmail ?? data.officialEmail ?? '—';
+      case 'code':
+        return row?.code ?? codePreview.data?.preview ?? 'Generated on save';
+      case 'id':
+        return row?.id ?? 'Generated on save';
+      case 'status':
+        return employmentStatus;
+      case 'revision':
+        return String(row?.revision ?? 1);
+      case 'profile':
+        return row ? 'Structured employee profile' : 'Saved on submission';
+      case 'secrets':
+        return row?.masked && Object.keys(row.masked).length
+          ? 'Restricted · masked'
+          : 'Encrypted when saved';
+      case 'photo':
+        return photo?.name ?? (row?.photo ? 'Photo uploaded' : '—');
+      case 'lastWorkingDate':
+        return row?.lastWorkingDate?.slice(0, 10) ?? '—';
+      case 'separationType':
+        return row?.separationType ?? '—';
+      case 'reason':
+        return row?.reason ?? '—';
+      case 'departmentHead':
+        return data.head
+          ? 'This employee'
+          : (departmentHead?.name ?? 'Unassigned');
+      case 'reportingManager':
+        return row?.hiddenManager
+          ? 'Outside branch scope'
+          : (options.managerId?.find((item) => item.id === data.managerId)
+              ?.name ?? 'Unassigned');
+      case 'bankId':
+      case 'bankName':
+        return (
+          options.bankId?.find((item) => item.id === data.bankId)?.name ??
+          row?.bank?.name ??
+          '—'
+        );
+      case 'bankBranchId':
+        return (
+          options.bankBranchId?.find((item) => item.id === data.bankBranchId)
+            ?.name ??
+          (data.bankBranchId !== 'none' ? row?.bankBranch?.name : undefined) ??
+          '—'
+        );
+      case 'totalExperience':
+        return experienced
+          ? (data.experienceYears || '0') +
+              ' years, ' +
+              (data.experienceMonths || '0') +
+              ' months'
+          : 'Fresher';
+      case 'academicScore':
+        return data.academicScoreType === 'Not applicable'
+          ? 'Not applicable'
+          : data.academicScore
+            ? data.academicScore +
+              (data.academicScoreType === 'CGPA'
+                ? ' / ' + (data.academicScoreScale || '10') + ' CGPA'
+                : '%')
+            : '—';
+      default:
+        return (
+          options[k]?.find((item) => item.id === data[k])?.name ??
+          (employeeField(k, settings).privateField
+            ? data[k]
+              ? '••••'
+              : (row?.masked?.[k] ?? '—')
+            : data[k] || '—')
+        );
+    }
+  }
   function field(k: string) {
-    const required = [
-      'firstName',
-      'mobile',
-      'joiningDate',
-      'branchId',
-    ].includes(k);
+    const definition = employeeField(k, settings);
+    if (k === 'photo')
+      return (
+        <label key={k}>
+          {definition.label}
+          <input
+            className="field mt-1 block w-full"
+            type="file"
+            accept=".jpg,.jpeg,.png"
+            onChange={(e) => picture(e.target.files?.[0])}
+          />
+          <span className="mt-1 block text-xs text-muted">
+            {photo?.name ??
+              (row?.photo ? 'Existing photo retained' : 'JPEG or PNG, 2 MiB')}
+          </span>
+        </label>
+      );
+    if (k === 'code' || definition.systemManaged)
+      return (
+        <div key={k}>
+          <label>
+            {definition.label}
+            <input
+              className="field mt-1 block w-full"
+              value={display(k)}
+              readOnly
+            />
+          </label>
+          {k === 'code' && !row && (
+            <p className="mt-1 text-xs text-muted">
+              Final unique code is assigned when saved.
+            </p>
+          )}
+          {k === 'departmentHead' &&
+            can('organization.manage') &&
+            data.departmentId && (
+              <label className="mt-2 block text-xs">
+                <input
+                  type="checkbox"
+                  checked={!!data.head}
+                  onChange={(e) =>
+                    update('head', e.target.checked ? 'yes' : '')
+                  }
+                />{' '}
+                Set this employee as department head
+              </label>
+            )}
+        </div>
+      );
+    if (k === 'totalExperience')
+      return (
+        <div key={k} className="space-y-2">
+          <label>
+            Experience type
+            <select
+              className="field mt-1 block w-full"
+              value={data.experienceLevel}
+              onChange={(e) => update('experienceLevel', e.target.value)}
+            >
+              <option>Fresher</option>
+              <option>Experienced</option>
+            </select>
+          </label>
+          {experienced && (
+            <div className="grid grid-cols-2 gap-2">
+              <label>
+                Years
+                <input
+                  className="field mt-1 w-full"
+                  type="number"
+                  min={0}
+                  max={80}
+                  step={1}
+                  required
+                  value={data.experienceYears}
+                  onChange={(e) => update('experienceYears', e.target.value)}
+                />
+              </label>
+              <label>
+                Months
+                <input
+                  className="field mt-1 w-full"
+                  type="number"
+                  min={0}
+                  max={11}
+                  step={1}
+                  required
+                  value={data.experienceMonths}
+                  onChange={(e) => update('experienceMonths', e.target.value)}
+                />
+              </label>
+            </div>
+          )}
+        </div>
+      );
+    if (k === 'bankBranchId') {
+      const branches =
+        options.bankBranchId?.filter((item) => item.bankId === data.bankId) ??
+        [];
+      return (
+        <label key={k}>
+          {definition.label} (optional)
+          <select
+            className="field mt-1 block w-full"
+            disabled={!data.bankId}
+            value={data.bankBranchId || 'none'}
+            onChange={(e) => update('bankBranchId', e.target.value)}
+          >
+            <option value="none">Select verified bank branch</option>
+            {data.bankBranchId &&
+              data.bankBranchId !== 'none' &&
+              !branches.some((item) => item.id === data.bankBranchId) && (
+                <option value={data.bankBranchId}>
+                  {row?.bankBranch?.name || 'Existing branch'}
+                </option>
+              )}
+            {branches.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name} · {item.code}
+              </option>
+            ))}
+          </select>
+          <span className="mt-1 block text-xs text-muted">
+            Selecting a branch fills its IFSC. Entering a matching IFSC selects
+            the branch automatically.
+          </span>
+        </label>
+      );
+    }
+    if (k === 'academicScore')
+      return (
+        <div key={k} className="space-y-2">
+          <label>
+            {definition.label} *
+            <select
+              className="field mt-1 block w-full"
+              required
+              value={data.academicScoreType || ''}
+              onChange={(e) => update('academicScoreType', e.target.value)}
+            >
+              <option value="">Select score type</option>
+              <option>Percentage</option>
+              <option>CGPA</option>
+              <option>Not applicable</option>
+            </select>
+          </label>
+          {data.academicScoreType &&
+            data.academicScoreType !== 'Not applicable' && (
+              <div className="grid grid-cols-2 gap-2">
+                <label>
+                  Score
+                  <input
+                    className="field mt-1 w-full"
+                    type="number"
+                    min={0}
+                    max={
+                      data.academicScoreType === 'CGPA'
+                        ? Number(data.academicScoreScale || 10)
+                        : 100
+                    }
+                    step="any"
+                    required
+                    value={data.academicScore || ''}
+                    onChange={(e) => update('academicScore', e.target.value)}
+                  />
+                </label>
+                {data.academicScoreType === 'CGPA' && (
+                  <label>
+                    CGPA scale
+                    <input
+                      className="field mt-1 w-full"
+                      type="number"
+                      min={1}
+                      max={100}
+                      step="any"
+                      required
+                      value={data.academicScoreScale || '10'}
+                      onChange={(e) =>
+                        update('academicScoreScale', e.target.value)
+                      }
+                    />
+                  </label>
+                )}
+              </div>
+            )}
+        </div>
+      );
+    const required =
+      definition.required ||
+      (formalQualification && ['institution', 'passingYear'].includes(k)) ||
+      (k === 'officialEmail' && !!data.invite);
+    const items = options[k]?.filter(
+      (item) => k !== 'managerId' || item.id !== row?.id,
+    );
+    const current =
+      k === 'officialEmail' && row?.portalEmail
+        ? row.portalEmail
+        : data[k] || '';
     const props = {
       className: 'field mt-1 block w-full',
-      value: data[k] || '',
-      required,
+      value: current,
+      required: required && !(row?.hiddenManager && k === 'managerId'),
       disabled:
-        (k === 'code' && !!row) ||
-        (same && k === 'permanentAddress') ||
-        (row?.hiddenManager && k === 'managerId'),
+        !!(row?.hiddenManager && k === 'managerId') ||
+        (k === 'officialEmail' && !!row?.portalEmail),
       onChange: (e: { target: { value: string } }) => update(k, e.target.value),
     };
-    const items = options[k]?.filter(
-      (i) => k !== 'managerId' || i.id !== row?.id,
-    );
+    const number = k === 'passingYear' || k === 'probationPeriod';
+    const type = dates.includes(k)
+      ? 'date'
+      : number
+        ? 'number'
+        : k === 'officialEmail'
+          ? 'email'
+          : k === 'mobile'
+            ? 'tel'
+            : 'text';
     return (
       <div key={k}>
         <label>
-          {label(k)}
+          {definition.label}
+          {k === 'probationPeriod' ? ' (months)' : ''}
           {required ? ' *' : ''}
-          {items || choices[k] ? (
+          {items ? (
             <select {...props}>
               <option value="">
                 {row?.hiddenManager && k === 'managerId'
                   ? 'Outside branch scope'
                   : 'Select'}
               </option>
-              {items?.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.name}
+              {current && !items.some((item) => item.id === current) && (
+                <option value={current}>
+                  {(k === 'categoryId'
+                    ? row?.category?.name
+                    : k === 'qualificationId'
+                      ? row?.qualification?.name
+                      : undefined) ?? 'Existing selection'}
                 </option>
-              )) ?? choices[k].map((o) => <option key={o}>{o}</option>)}
+              )}
+              {items.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
             </select>
-          ) : k.endsWith('Address') ? (
-            <textarea {...props} maxLength={500} />
           ) : (
             <input
               {...props}
-              maxLength={k === 'firstName' ? 100 : 500}
-              type={
-                dates.includes(k)
-                  ? 'date'
-                  : k.endsWith('Email')
-                    ? 'email'
-                    : 'text'
+              maxLength={
+                k === 'firstName' || k === 'lastName'
+                  ? 100
+                  : k === 'ifsc'
+                    ? 11
+                    : k === 'accountNumber'
+                      ? 34
+                      : 500
+              }
+              type={type}
+              min={
+                k === 'passingYear'
+                  ? 1900
+                  : k === 'probationPeriod'
+                    ? 0
+                    : k === 'confirmationDate'
+                      ? data.joiningDate
+                      : undefined
+              }
+              max={
+                k === 'passingYear'
+                  ? new Date().getFullYear()
+                  : k === 'probationPeriod'
+                    ? 120
+                    : undefined
+              }
+              step={number ? 1 : undefined}
+              inputMode={k === 'accountNumber' ? 'numeric' : undefined}
+              pattern={
+                k === 'ifsc'
+                  ? '[A-Za-z]{4}0[A-Za-z0-9]{6}'
+                  : k === 'accountNumber'
+                    ? '[0-9]+'
+                    : undefined
               }
               autoComplete="off"
               placeholder={
-                k === 'code' ? 'Automatic if blank' : row?.masked?.[k] || ''
+                row?.masked?.[k] || (k === 'mobile' ? '+91 XXXXXXXXXX' : '')
               }
             />
           )}
         </label>
-        {k === 'permanentAddress' && (
-          <label className="mt-2 block">
-            <input
-              type="checkbox"
-              checked={same}
-              onChange={(e) => {
-                copy(e.target.checked);
-                if (e.target.checked) update(k, data.currentAddress || '');
-              }}
-            />{' '}
-            Same as current address
-          </label>
+        {definition.requirement && (
+          <p className="mt-1 text-xs text-muted">{definition.requirement}</p>
         )}
       </div>
     );
@@ -194,7 +575,12 @@ export function Onboarding({ row }: { row?: Detail }) {
       return;
     }
     const form = new FormData();
-    form.set('payload', JSON.stringify(data));
+    const payload: Fields = { ...data, setupComplete: 'yes' };
+    if (payload.academicScoreType === 'Not applicable') {
+      delete payload.academicScore;
+      delete payload.academicScoreScale;
+    }
+    form.set('payload', JSON.stringify(payload));
     if (photo) form.set('file', photo);
     save.mutate(
       {
@@ -205,7 +591,7 @@ export function Onboarding({ row }: { row?: Detail }) {
       {
         onSuccess: (r) =>
           router.replace(
-            '/app/employees?id=' + r.id + (r.inviteFailed ? '&failed=1' : ''),
+            base + '?id=' + r.id + (r.inviteFailed ? '&failed=1' : ''),
           ),
       },
     );
@@ -215,7 +601,7 @@ export function Onboarding({ row }: { row?: Detail }) {
       <PageHeader
         icon="onboarding"
         title={row ? 'Edit employee' : 'Add employee'}
-        subtitle={'Step ' + (step + 1) + ' of 5 · ' + sections[step]}
+        subtitle={'Step ' + (step + 1) + ' of 5 · ' + masterSections[step]}
       >
         <Link className={link} href={back}>
           Cancel
@@ -229,7 +615,7 @@ export function Onboarding({ row }: { row?: Detail }) {
         }}
       >
         <ol className="mb-6 flex gap-2">
-          {sections.map((n, i) => (
+          {masterSections.map((n, i) => (
             <li
               key={n}
               className={
@@ -245,86 +631,42 @@ export function Onboarding({ row }: { row?: Detail }) {
           className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3"
         >
           {step < 4 && keys(step).map(field)}
-          {step === 0 && (
-            <label>
-              Photograph · JPEG or PNG, 2 MiB
-              <input
-                className="field mt-1 block w-full"
-                type="file"
-                accept=".jpg,.jpeg,.png"
-                onChange={(e) => picture(e.target.files?.[0])}
-              />
-              {photo?.name}
-            </label>
-          )}
-          {step === 1 && can('organization.manage') && (
-            <label>
+          {step === 1 && !row && can('members.invite') && (
+            <label className="col-span-full">
               <input
                 type="checkbox"
-                checked={!!data.head}
-                onChange={(e) => update('head', e.target.checked ? 'yes' : '')}
+                checked={!!data.invite}
+                onChange={(e) =>
+                  update('invite', e.target.checked ? 'yes' : '')
+                }
               />{' '}
-              Head of selected department
+              Invite employee to portal
             </label>
           )}
-          {step === 1 &&
-            row &&
-            ['education', 'experience'].map((k) => (
-              <Entries
-                key={k}
-                name={k}
-                value={data[k]}
-                onChange={(v) => update(k, v)}
-              />
-            ))}
-          {step === 3 && (
-            <div className="col-span-full space-y-2 text-muted">
-              {privateAccess && (
-                <p>
-                  Bank and identifier fields are optional. Leave masked fields
-                  blank to keep existing values.
-                </p>
-              )}
-              {!row && can('members.invite') ? (
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={!!data.invite}
-                    onChange={(e) =>
-                      update('invite', e.target.checked ? 'yes' : '')
-                    }
-                  />{' '}
-                  Invite to portal using official email or, if blank, personal
-                  email. Available from joining day.
-                </label>
-              ) : (
-                <p>Contact changes leave the login email unchanged.</p>
-              )}
-            </div>
+          {step === 2 && privateAccess && (
+            <p className="col-span-full text-xs text-muted">
+              Bank transfer requires bank, account holder, account number and
+              IFSC. Leave masked fields blank to retain existing values.
+            </p>
           )}
           {step === 4 &&
-            groups.map((_, i) => (
+            masterGroups.map((_, i) => (
               <section
                 key={i}
                 className="col-span-full border-b border-border pb-4"
               >
                 <button type="button" className={link} onClick={() => go(i)}>
-                  {sections[i]} · Edit
+                  {masterSections[i]} · Edit
                 </button>
                 <dl className="mt-3 grid gap-3 sm:grid-cols-3">
-                  {keys(i)
-                    .filter((k) => data[k] || row?.masked?.[k] || k === 'code')
-                    .map((k) => (
-                      <div key={k}>
-                        <dt className="text-muted">{label(k)}</dt>
-                        <dd className="break-words">
-                          {options[k]?.find((o) => o.id === data[k])?.name ??
-                            (i === 3 && k !== 'bankId'
-                              ? '••••'
-                              : data[k] || 'Automatic')}
-                        </dd>
-                      </div>
-                    ))}
+                  {keys(i).map((k) => (
+                    <div key={k}>
+                      <dt className="text-muted">
+                        {employeeField(k, settings).label}
+                      </dt>
+                      <dd className="break-words">{display(k)}</dd>
+                    </div>
+                  ))}
                 </dl>
               </section>
             ))}

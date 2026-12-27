@@ -729,7 +729,7 @@ export function SettingsArea() {
   return (
     <main className="space-y-6">
       <PageHeader
-        title="Settings"
+        title="Company Configuration"
         icon="settings"
         subtitle="Configure your company, workforce policies, access and payroll rules."
       />
