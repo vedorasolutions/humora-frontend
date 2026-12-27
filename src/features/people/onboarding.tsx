@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import {
+  UserRound,
+  BriefcaseBusiness,
+  Wallet,
+  GraduationCap,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/workspace';
 import { useAccess } from '../workspace/navigation';
@@ -18,6 +24,7 @@ import {
   type Item,
 } from './shared';
 import { employeeField, formPath, type FormSettings } from './form-fields';
+import { EmployeeIdPreview } from './employee-id-preview';
 export function Entries({
   name,
   value,
@@ -93,8 +100,7 @@ export function Onboarding({ row }: { row?: Detail }) {
     '/employees/code-preview',
     !row,
   );
-  const [step, go] = useState(0),
-    [data, set] = useState<Fields>(() => ({
+  const [data, set] = useState<Fields>(() => ({
       experienceLevel: 'Fresher',
       experienceYears: '0',
       experienceMonths: '0',
@@ -570,10 +576,6 @@ export function Onboarding({ row }: { row?: Detail }) {
     );
   }
   function submit() {
-    if (step < 4) {
-      go(step + 1);
-      return;
-    }
     const form = new FormData();
     const payload: Fields = { ...data, setupComplete: 'yes' };
     if (payload.academicScoreType === 'Not applicable') {
@@ -601,109 +603,123 @@ export function Onboarding({ row }: { row?: Detail }) {
       <PageHeader
         icon="onboarding"
         title={row ? 'Edit employee' : 'Add employee'}
-        subtitle={'Step ' + (step + 1) + ' of 5 · ' + masterSections[step]}
+        subtitle="Complete the employee details and save the record."
       >
         <Link className={link} href={back}>
           Cancel
         </Link>
       </PageHeader>
-      <form
-        className="panel"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
-      >
-        <ol className="mb-6 flex gap-2">
-          {masterSections.map((n, i) => (
-            <li
-              key={n}
-              className={
-                'h-1 flex-1 rounded ' + (i <= step ? 'bg-accent' : 'bg-border')
-              }
-              title={n}
-            />
-          ))}
-        </ol>
-        <fieldset
-          disabled={save.isPending}
-          key={step}
-          className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3"
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_19rem]">
+        <form
+          className="panel min-w-0"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
         >
-          {step < 4 && keys(step).map(field)}
-          {step === 1 && !row && can('members.invite') && (
-            <label className="col-span-full">
-              <input
-                type="checkbox"
-                checked={!!data.invite}
-                onChange={(e) =>
-                  update('invite', e.target.checked ? 'yes' : '')
-                }
-              />{' '}
-              Invite employee to portal
-            </label>
-          )}
-          {step === 2 && privateAccess && (
-            <p className="col-span-full text-xs text-muted">
-              Bank transfer requires bank, account holder, account number and
-              IFSC. Leave masked fields blank to retain existing values.
-            </p>
-          )}
-          {step === 4 &&
-            masterGroups.map((_, i) => (
-              <section
+          <nav
+            aria-label="Employee form sections"
+            className="mb-5 flex flex-wrap gap-2 border-b border-border pb-4"
+          >
+            {masterGroups.map((_, i) => (
+              <a
                 key={i}
-                className="col-span-full border-b border-border pb-4"
+                className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-surface-raised"
+                href={'#employee-section-' + i}
               >
-                <button type="button" className={link} onClick={() => go(i)}>
-                  {masterSections[i]} · Edit
-                </button>
-                <dl className="mt-3 grid gap-3 sm:grid-cols-3">
-                  {keys(i).map((k) => (
-                    <div key={k}>
-                      <dt className="text-muted">
-                        {employeeField(k, settings).label}
-                      </dt>
-                      <dd className="break-words">{display(k)}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </section>
+                {masterSections[i]}
+              </a>
             ))}
-          {step === 4 && (
-            <p className="col-span-full">
-              {photo?.name} {data.head ? ' · Department head ' : ''}{' '}
-              {data.invite ? ' · Send portal invitation' : ''}
+          </nav>
+          <fieldset disabled={save.isPending} className="space-y-5 text-sm">
+            {masterGroups.map((_, i) => {
+              const Icon = [
+                UserRound,
+                BriefcaseBusiness,
+                Wallet,
+                GraduationCap,
+              ][i];
+              const fields = keys(i);
+              if (!fields.length) return null;
+              return (
+                <section
+                  key={i}
+                  id={'employee-section-' + i}
+                  aria-labelledby={'employee-section-title-' + i}
+                  className="scroll-mt-28 overflow-hidden rounded-xl border border-border bg-surface/60"
+                >
+                  <header className="flex items-center gap-3 border-b border-border bg-accent/10 px-4 py-3">
+                    <Icon size={20} className="text-accent" />
+                    <h2
+                      id={'employee-section-title-' + i}
+                      className="font-semibold text-base"
+                    >
+                      {masterSections[i]}
+                    </h2>
+                  </header>
+                  <div className="grid gap-4 p-4 sm:grid-cols-2 2xl:grid-cols-3">
+                    {fields.map(field)}
+                    {i === 1 && !row && can('members.invite') && (
+                      <label className="col-span-full">
+                        <input
+                          type="checkbox"
+                          checked={!!data.invite}
+                          onChange={(e) =>
+                            update('invite', e.target.checked ? 'yes' : '')
+                          }
+                        />{' '}
+                        Invite employee to portal
+                      </label>
+                    )}
+                    {i === 2 && privateAccess && (
+                      <p className="col-span-full text-xs text-muted">
+                        Bank transfer requires bank, account holder, account
+                        number and IFSC. Leave masked fields blank to retain
+                        existing values.
+                      </p>
+                    )}
+                  </div>
+                </section>
+              );
+            })}
+          </fieldset>
+          {save.error && (
+            <p className="mt-4 text-rose-700 dark:text-rose-300" role="alert">
+              {message(save.error)}
             </p>
           )}
-        </fieldset>
-        {save.error && (
-          <p className="mt-4 text-rose-700 dark:text-rose-300" role="alert">
-            {message(save.error)}
-          </p>
-        )}
-        <div className="mt-6 flex justify-end gap-2 border-t border-border pt-4">
-          {step > 0 && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={save.isPending}
-              onClick={() => go(step - 1)}
+          <div className="mt-6 flex justify-end gap-2 border-t border-border pt-4">
+            <Link
+              className="inline-flex items-center rounded-lg border border-border px-4 py-2 text-sm"
+              href={back}
             >
-              Back
-            </Button>
-          )}
-          <Button disabled={save.isPending} type="submit">
-            {save.isPending
-              ? 'Saving…'
-              : step < 4
-                ? 'Continue'
+              Cancel
+            </Link>
+            <Button disabled={save.isPending} type="submit">
+              {save.isPending
+                ? 'Saving…'
                 : row
                   ? 'Save changes'
                   : 'Create employee'}
-          </Button>
-        </div>
-      </form>
+            </Button>
+          </div>
+        </form>
+        <EmployeeIdPreview
+          employeeId={row?.id}
+          hasPhoto={row?.photo}
+          photo={photo}
+          name={[data.firstName, data.lastName]
+            .filter(Boolean)
+            .join(' ')
+            .trim()}
+          code={row?.code ?? codePreview.data?.preview ?? ''}
+          designation={
+            options.designationId?.find(
+              (item) => item.id === data.designationId,
+            )?.name ?? ''
+          }
+        />
+      </div>
     </main>
   );
 }
