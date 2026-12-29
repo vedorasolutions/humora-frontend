@@ -423,7 +423,7 @@ export function PayrollReview({
                 {current.review.version} · {current.review.status}
               </h3>
               {current.exception && (
-                <p role="alert" className="text-red-700 dark:text-red-300">
+                <p role="alert" className="text-red-700">
                   {current.exception}
                 </p>
               )}

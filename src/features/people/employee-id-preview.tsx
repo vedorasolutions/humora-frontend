@@ -1,7 +1,7 @@
 'use client';
 
 import { useContext, useEffect, useState } from 'react';
-import { ContactRound, UserRound } from 'lucide-react';
+import { ContactRound } from 'lucide-react';
 import { WorkspaceContext } from '../workspace/navigation';
 import { binary } from './shared';
 
@@ -47,6 +47,12 @@ export function EmployeeIdPreview({
     };
   }, [source]);
   const imageUrl = image?.source === source ? image?.url : undefined;
+  const displayName = name.trim() || 'Employee Name';
+  const nameParts = displayName.split(/\s+/);
+  const initials = [nameParts[0], nameParts.length > 1 ? nameParts.at(-1) : '']
+    .map((part) => Array.from(part ?? '')[0] ?? '')
+    .join('')
+    .toLocaleUpperCase();
 
   return (
     <aside className="panel min-w-0 xl:sticky xl:top-40">
@@ -68,19 +74,19 @@ export function EmployeeIdPreview({
           <div
             role="img"
             aria-label={
-              imageUrl ? 'Employee photo' : 'Employee photo placeholder'
+              imageUrl ? displayName + ' photo' : displayName + ' avatar'
             }
-            className="mx-auto grid size-28 place-items-center overflow-hidden rounded-xl border-2 border-accent/40 bg-accent/10 bg-cover bg-center text-accent"
+            className="mx-auto grid size-28 place-items-center overflow-hidden rounded-full border-2 border-accent/35 bg-linear-to-br from-accent/30 via-secondary/20 to-accent/10 bg-cover bg-center text-4xl font-semibold tracking-tight text-accent ring-4 ring-accent/10"
             style={
               imageUrl
                 ? { backgroundImage: 'url("' + imageUrl + '")' }
                 : undefined
             }
           >
-            {!imageUrl && <UserRound size={48} strokeWidth={1.25} />}
+            {!imageUrl && initials}
           </div>
           <p className="break-words pt-2 text-lg font-semibold">
-            {name || 'Employee Name'}
+            {displayName}
           </p>
           <p className="break-words text-sm text-muted">
             {designation || 'Designation'}

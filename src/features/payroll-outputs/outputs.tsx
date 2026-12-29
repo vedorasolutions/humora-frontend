@@ -1,4 +1,6 @@
 'use client';
+
+import { Loader } from '@/components/ui/loader';
 import { PageHeader } from '@/components/ui/workspace';
 import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -362,7 +364,7 @@ function Payslips({ period }: { period: string }) {
     <section className="space-y-4">
       <h2 className="text-xl font-semibold">Finalized payroll payslips</h2>
       {q.error && <p role="alert">{q.error.message}</p>}
-      {q.isLoading && <p>Loading finalized payroll…</p>}
+      {q.isLoading && <Loader label="Loading finalized payroll" />}
       {has('payroll.payslip_manage') && (
         <div className="flex flex-wrap gap-2">
           <Button
@@ -693,7 +695,7 @@ function Reports({ period }: { period: string }) {
         </p>
       )}
       {q.error && <p role="alert">{q.error.message}</p>}
-      {q.isLoading && <p>Loading report…</p>}
+      {q.isLoading && <Loader label="Loading report" />}
       {q.data && (
         <>
           <p className="text-sm">
@@ -789,7 +791,7 @@ export function MyPayslips() {
     <section className="panel space-y-3">
       <h2 className="text-lg font-semibold">My payslips</h2>
       {q.error && <p role="alert">{q.error.message}</p>}
-      {q.isLoading && <p>Loading payslips…</p>}
+      {q.isLoading && <Loader label="Loading payslips" />}
       {q.data?.map((s) => (
         <div
           key={s.id}

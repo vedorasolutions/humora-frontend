@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import {
   Building2,
-  CalendarDays,
   ChevronDown,
   CircleCheck,
   Database,
@@ -97,11 +96,10 @@ export function SidebarNavigation({
       items[group].push({ href, title, icon, active });
   }
   add('MAIN', '/app', 'Dashboard', Home);
-  add('MAIN', '/app/financial-year', 'Financial Year', CalendarDays);
   add(
     'MAIN',
     '/app/settings',
-    'Company Configuration',
+    'Feature & Options',
     Settings,
     '/app/settings',
     ['/app/settings', '/app/organization', '/admin', '/app/formulas'].includes(
@@ -172,10 +170,7 @@ export function SidebarNavigation({
             expanded[group] ||
             links.some((item) => item.active);
           return (
-            <section
-              key={group}
-              className="border-b border-border/70 pb-2 mb-2 last:border-0"
-            >
+            <section key={group} className="pb-2 mb-2">
               {!compact && (
                 <button
                   type="button"

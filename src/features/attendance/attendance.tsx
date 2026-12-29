@@ -1,4 +1,6 @@
 'use client';
+
+import { Loader } from '@/components/ui/loader';
 import { PageHeader } from '@/components/ui/workspace';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -1089,7 +1091,7 @@ function Register({
           </p>
         )}
         {query.isError && <p role="alert">{query.error.message}</p>}
-        {query.isLoading && <p>Loading register…</p>}
+        {query.isLoading && <Loader label="Loading register" />}
         <div className="workspace-table overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-surface-raised">
@@ -1174,7 +1176,7 @@ function Register({
             </p>
           )}
           {detail.data.record.result.pendingReason && (
-            <p className="text-amber-700 dark:text-amber-300">
+            <p className="text-amber-700">
               {detail.data.record.result.pendingReason}
             </p>
           )}
@@ -1508,7 +1510,7 @@ function Monthly({ data }: { data: Library }) {
           />
         </Label>
       </div>
-      {all.isLoading && <p>Loading monthly register…</p>}
+      {all.isLoading && <Loader label="Loading monthly register" />}
       {all.isError && <p role="alert">{all.error.message}</p>}
       {!employeeId && all.data && (
         <div className="space-y-3">
@@ -1593,7 +1595,7 @@ function Monthly({ data }: { data: Library }) {
           </div>
         </div>
       )}
-      {query.isLoading && <p>Loading summary…</p>}
+      {query.isLoading && <Loader label="Loading summary" />}
       {query.isError && <p role="alert">{query.error.message}</p>}
       {s && (
         <>
@@ -1750,7 +1752,7 @@ export function Attendance({
           {message}
         </p>
       )}
-      {query.isLoading && <p>Loading attendance…</p>}
+      {query.isLoading && <Loader label="Loading attendance" />}
       {query.isError && <p role="alert">{query.error.message}</p>}
       {data && (
         <>

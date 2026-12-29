@@ -16,7 +16,6 @@ import {
   type TenantSelectionOption,
 } from '@/lib/auth-api';
 import { Button } from '@/components/ui/button';
-import { ThemeToggle } from '@/providers/theme-provider';
 
 const development = process.env.NODE_ENV === 'development';
 
@@ -216,7 +215,6 @@ export function LoginForm() {
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col justify-center px-6 py-10 sm:px-10 sm:py-16">
-      <ThemeToggle className="absolute top-4 right-4" />
       <header className="mb-7 mx-auto w-full max-w-md text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">
           Human resources platform
@@ -357,10 +355,7 @@ export function LoginForm() {
           )}
 
           {error && (
-            <p
-              className="text-sm text-rose-700 dark:text-rose-300"
-              role="alert"
-            >
+            <p className="text-sm text-rose-700" role="alert">
               {error}
             </p>
           )}

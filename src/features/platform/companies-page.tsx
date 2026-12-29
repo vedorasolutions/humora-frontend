@@ -1,4 +1,6 @@
 'use client';
+
+import { Loader } from '@/components/ui/loader';
 import { PageHeader } from '@/components/ui/workspace';
 
 import Link from 'next/link';
@@ -174,16 +176,9 @@ export function CompaniesPage() {
         </div>
       </PageHeader>
       <section className="panel">
-        {companies.isPending && (
-          <p className="mt-6 text-sm text-muted" role="status">
-            Loading companies…
-          </p>
-        )}
+        {companies.isPending && <Loader label="Loading companies" />}
         {companies.isError && (
-          <p
-            className="mt-6 text-sm text-rose-700 dark:text-rose-300"
-            role="alert"
-          >
+          <p className="mt-6 text-sm text-rose-700" role="alert">
             {errorMessage(companies.error)}
           </p>
         )}

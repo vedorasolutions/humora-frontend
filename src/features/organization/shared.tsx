@@ -1,3 +1,4 @@
+import { Loader } from '@/components/ui/loader';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -28,11 +29,11 @@ type Change = {
   method: 'PUT' | 'POST' | 'DELETE';
   body?: object;
 };
-export function useOrganizationChange() {
+export function useOrganizationChange<T = unknown>() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ path, method, body }: Change) =>
-      apiRequest(path, {
+      apiRequest<T>(path, {
         method,
         body: body ? JSON.stringify(body) : undefined,
       }),
@@ -72,25 +73,22 @@ export function Loading({
   retry: () => void;
 }) {
   return error ? (
-    <div
-      role="alert"
-      className="panel text-sm text-rose-700 dark:text-rose-300"
-    >
+    <div role="alert" className="panel text-sm text-rose-700">
       {message(error)}{' '}
       <Button variant="outline" onClick={retry}>
         Retry
       </Button>
     </div>
   ) : (
-    <p role="status" className="panel text-sm text-muted">
-      Loading…
-    </p>
+    <Loader label="Loading" className="panel min-h-40" />
   );
 }
 export function Editor({
   title,
   readOnly = false,
   hideSave = false,
+  cancelLabel = 'Cancel',
+  saveLabel = 'Save',
   onClose,
   onSave,
   children,
@@ -100,6 +98,8 @@ export function Editor({
   title: string;
   readOnly?: boolean;
   hideSave?: boolean;
+  cancelLabel?: string;
+  saveLabel?: string;
   onClose: () => void;
   onSave: (form: FormData) => void;
   children: ReactNode;
@@ -137,10 +137,7 @@ export function Editor({
           {children}
         </fieldset>
         {error && (
-          <p
-            className="mt-4 text-sm text-rose-700 dark:text-rose-300"
-            role="alert"
-          >
+          <p className="mt-4 text-sm text-rose-700" role="alert">
             {message(error)}
           </p>
         )}
@@ -151,11 +148,11 @@ export function Editor({
             variant="outline"
             onClick={onClose}
           >
-            {readOnly || hideSave ? 'Close' : 'Cancel'}
+            {readOnly || hideSave ? 'Close' : cancelLabel}
           </Button>
           {!readOnly && !hideSave && (
             <Button disabled={pending} type="submit">
-              {pending ? 'Saving…' : 'Save'}
+              {pending ? 'Saving…' : saveLabel}
             </Button>
           )}
         </div>

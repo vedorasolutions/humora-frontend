@@ -1,4 +1,6 @@
 'use client';
+
+import { Loader } from '@/components/ui/loader';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -185,9 +187,9 @@ const statuses: Record<string, string> = {
 };
 function Status({ value }: { value: string }) {
   const color = ['VERIFIED', 'APPROVED', 'LOCKED', 'PRESENT'].includes(value)
-    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+    ? 'bg-emerald-500/10 text-emerald-700'
     : ['EXCEPTION', 'PENDING', 'REJECTED', 'ABSENT'].includes(value)
-      ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
+      ? 'bg-amber-500/10 text-amber-700'
       : 'bg-surface-raised text-muted-foreground';
   return (
     <span
@@ -382,7 +384,7 @@ export function DailyVerification({
             />
           </Label>
         </div>
-        {list.isLoading && <p>Loading daily records…</p>}
+        {list.isLoading && <Loader label="Loading daily records" />}
         {list.isError && <p role="alert">{list.error.message}</p>}
         <div className="workspace-table overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -485,7 +487,7 @@ export function DailyVerification({
             ))}
           </div>
           {detail.data.record.result.pendingReason && (
-            <p className="text-amber-700 dark:text-amber-300">
+            <p className="text-amber-700">
               {detail.data.record.result.pendingReason}
             </p>
           )}
@@ -588,7 +590,7 @@ export function ApprovalHierarchy({
   return (
     <div className="space-y-4">
       {query.isError && <p role="alert">{query.error.message}</p>}
-      {query.isLoading && <p>Loading approval hierarchy…</p>}
+      {query.isLoading && <Loader label="Loading approval hierarchy" />}
       {query.data?.editable && (
         <form className={panel} onSubmit={submit}>
           <h2 className="font-semibold">Create approval hierarchy version</h2>
@@ -924,7 +926,7 @@ export function MonthlyReview({
             </Label>
           </div>
         </div>
-        {list.isLoading && <p>Loading review queue…</p>}
+        {list.isLoading && <Loader label="Loading review queue" />}
         {list.isError && <p role="alert">{list.error.message}</p>}
         <div className="workspace-table overflow-x-auto">
           <table className="w-full text-sm text-left">
@@ -1069,7 +1071,9 @@ export function MonthlyReview({
           </div>
         )}
       </section>
-      {preview.isLoading && <p>Checking attendance review readiness…</p>}
+      {preview.isLoading && (
+        <Loader label="Checking attendance review readiness" />
+      )}
       {preview.isError && <p role="alert">{preview.error.message}</p>}
       {preview.data && (
         <section className={panel}>
@@ -1090,7 +1094,7 @@ export function MonthlyReview({
           )}
           {preview.data.blockers.length > 0 && (
             <div className="rounded border border-amber-500/40 p-3">
-              <h3 className="font-medium text-amber-700 dark:text-amber-300">
+              <h3 className="font-medium text-amber-700">
                 {preview.data.blockers.length} approval blockers
               </h3>
               <ul className="list-disc pl-5 mt-2 space-y-1 text-sm">
@@ -1120,7 +1124,7 @@ export function MonthlyReview({
           )}
         </section>
       )}
-      {detail.isLoading && <p>Loading review and audit history…</p>}
+      {detail.isLoading && <Loader label="Loading review and audit history" />}
       {detail.isError && <p role="alert">{detail.error.message}</p>}
       {current && detail.data && (
         <section className={panel}>
@@ -1178,7 +1182,7 @@ export function MonthlyReview({
                 {new Date(current.snapshot.approvedAt).toLocaleString()}
               </p>
               {detail.data.payrollFinalized && (
-                <p className="text-amber-700 dark:text-amber-300">
+                <p className="text-amber-700">
                   Linked to finalized payroll. Reopening is blocked.
                 </p>
               )}

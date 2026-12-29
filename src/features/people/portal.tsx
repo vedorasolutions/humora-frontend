@@ -167,7 +167,7 @@ function Personal({ employee: e }: { employee: Employee }) {
             <Entries name="experience" value={experience} onChange={work} />
           </fieldset>
           {save.error && (
-            <p role="alert" className="mt-3 text-rose-700 dark:text-rose-300">
+            <p role="alert" className="mt-3 text-rose-700">
               {message(save.error)}
             </p>
           )}
@@ -245,12 +245,12 @@ function DocumentSummary({ open }: { open: () => void }) {
         verification
       </p>
       {due.length > 0 && (
-        <p className="text-amber-700 dark:text-amber-300">
+        <p className="text-amber-700">
           {due.length} expired or expiring within 30 days
         </p>
       )}
       {missing.length > 0 && (
-        <p className="text-amber-700 dark:text-amber-300">
+        <p className="text-amber-700">
           {missing.map((t) => t.name).join(', ')}
         </p>
       )}

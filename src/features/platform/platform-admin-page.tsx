@@ -1,4 +1,6 @@
 'use client';
+
+import { Loader } from '@/components/ui/loader';
 import { PageHeader } from '@/components/ui/workspace';
 
 import { useState } from 'react';
@@ -193,11 +195,7 @@ export function PlatformAdminPage() {
           </Link>
         </div>
       </PageHeader>
-      {companies.isPending && (
-        <p role="status" className="text-sm text-muted">
-          Loading companies…
-        </p>
-      )}
+      {companies.isPending && <Loader label="Loading companies" />}
       {companies.isError && (
         <p role="alert" className="text-sm text-rose-500">
           {errorMessage(companies.error)}
@@ -418,9 +416,7 @@ export function PlatformAdminPage() {
                   </li>
                 ))}
               </ul>
-              {dashboard.isPending && (
-                <p className="py-6 text-sm text-muted">Loading activity…</p>
-              )}
+              {dashboard.isPending && <Loader label="Loading activity" />}
               {dashboard.data?.activity.length === 0 && (
                 <p className="py-6 text-sm text-muted">
                   No activity recorded yet.

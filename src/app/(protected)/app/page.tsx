@@ -1,5 +1,7 @@
 'use client';
 
+import { Loader } from '@/components/ui/loader';
+
 import Link from 'next/link';
 import {
   Users,
@@ -109,9 +111,11 @@ function AttendanceChart({ days }: { days?: AttendanceDay[] | null }) {
       </div>
       {days === undefined || days === null ? (
         <div className="grid h-64 place-items-center text-sm text-muted">
-          {days === null
-            ? 'Attendance access required.'
-            : 'Loading attendance…'}
+          {days === null ? (
+            'Attendance access required.'
+          ) : (
+            <Loader label="Loading attendance" />
+          )}
         </div>
       ) : (
         <div className="mt-6 overflow-x-auto">
@@ -219,9 +223,11 @@ function RecentActivity({ rows }: { rows?: DashboardData['activities'] }) {
             {!rows?.length && (
               <tr>
                 <td colSpan={4} className="px-4 py-8 text-center text-muted">
-                  {rows
-                    ? 'No activity in the selected period.'
-                    : 'Loading activity…'}
+                  {rows ? (
+                    'No activity in the selected period.'
+                  ) : (
+                    <Loader label="Loading activity" />
+                  )}
                 </td>
               </tr>
             )}
@@ -321,9 +327,7 @@ export default function Dashboard() {
               {data ? (
                 <DonutChart values={data.departments} centerLabel="Employees" />
               ) : (
-                <p className="py-12 text-center text-sm text-muted">
-                  Loading departments…
-                </p>
+                <Loader label="Loading departments" />
               )}
             </section>
           </div>

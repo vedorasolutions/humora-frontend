@@ -1,3 +1,4 @@
+import { Loader } from '@/components/ui/loader';
 import { useState } from 'react';
 import { useAccess } from '../workspace/navigation';
 import { full, type Row } from '../people/shared';
@@ -58,7 +59,7 @@ function Head({
     (r) => r.headsDepartmentId === department.id,
   );
   if (query.error) return <span className="text-muted">Unavailable</span>;
-  if (!query.data) return <span className="text-muted">Loading…</span>;
+  if (!query.data) return <Loader label="Loading" inline />;
   if (readOnly) return <span>{current ? full(current) : 'Unassigned'}</span>;
   return (
     <>
@@ -118,9 +119,14 @@ function Head({
 export function References({
   kind,
   title,
+  quickAdd,
 }: {
   kind: ReferenceKind;
   title: string;
+  quickAdd?: {
+    onClose: () => void;
+    onCreated: (id: string) => void;
+  };
 }) {
   const branch = kind === 'branches';
   const bankBranch = kind === 'bank-branches';
@@ -165,9 +171,14 @@ export function References({
         ? 'employee-lookups/'
         : '') +
       kind;
-  const query = useOrganizationData<Reference[]>(branch ? branchList : path);
-  const change = useOrganizationChange();
-  const [editor, setEditor] = useState<Reference | null | undefined>();
+  const query = useOrganizationData<Reference[]>(
+    branch ? branchList : path,
+    !quickAdd,
+  );
+  const change = useOrganizationChange<{ id: string }>();
+  const [editor, setEditor] = useState<Reference | null | undefined>(
+    quickAdd ? null : undefined,
+  );
   const [filter, setFilter] = useState('');
   const rows = (query.data ?? []).filter(
     (row) => !filter || status(row) === filter,
@@ -225,7 +236,7 @@ export function References({
         startTime: value(form, 'startTime'),
         endTime: value(form, 'endTime'),
       },
-      value(form, 'status') === 'ACTIVE',
+      !!quickAdd || value(form, 'status') === 'ACTIVE',
     );
     change.mutate(
       {
@@ -233,25 +244,221 @@ export function References({
         path: editor ? path + '/' + editor.id : path,
         body,
       },
-      { onSuccess: () => setEditor(undefined) },
+      {
+        onSuccess: (record) => {
+          if (quickAdd) quickAdd.onCreated(record.id);
+          else setEditor(undefined);
+        },
+      },
+    );
+  }
+  const closeEditor = () => {
+    if (quickAdd) quickAdd.onClose();
+    else setEditor(undefined);
+  };
+  if (quickAdd && (!configuration.data || configuration.error)) {
+    return (
+      <Editor
+        title={'Add ' + fieldLabel}
+        hideSave
+        pending={false}
+        error={configuration.error}
+        onClose={closeEditor}
+        onSave={() => {}}
+      >
+        {configuration.error ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => configuration.refetch()}
+          >
+            Retry loading master fields
+          </Button>
+        ) : (
+          <Loader label="Loading master fields" />
+        )}
+      </Editor>
     );
   }
   if (!configuration.data || configuration.error)
     return (
       <Loading error={configuration.error} retry={configuration.refetch} />
     );
-  if (!query.data || query.error)
+  if (!quickAdd && (!query.data || query.error))
     return <Loading error={query.error} retry={query.refetch} />;
   if (parentKind && (!parents.data || parents.error))
     return <Loading error={parents.error} retry={parents.refetch} />;
   if (bankBranch && (!banks.data || banks.error))
     return <Loading error={banks.error} retry={banks.refetch} />;
+  const editorDialog = editor !== undefined && (
+    <Editor
+      readOnly={view}
+      title={(view ? 'View ' : editor ? 'Edit ' : 'Add ') + fieldLabel}
+      onClose={closeEditor}
+      onSave={save}
+      pending={change.isPending}
+      error={change.error}
+    >
+      <label>
+        {nameLabel}
+        <input
+          name="name"
+          className="field"
+          maxLength={160}
+          defaultValue={editor?.name}
+          required
+        />
+      </label>
+      {showCode && (
+        <label>
+          {codeLabel}
+          {field('code').required ? '' : ' (optional)'}
+          <input
+            className="field uppercase"
+            name="code"
+            required={field('code').required}
+            maxLength={bankBranch ? 11 : 64}
+            defaultValue={editor?.code ?? ''}
+            pattern={
+              bankBranch
+                ? '[A-Za-z]{4}0[A-Za-z0-9]{6}'
+                : '[A-Za-z0-9][A-Za-z0-9_\\-]*'
+            }
+            title="Letters, numbers, underscores and hyphens"
+          />
+        </label>
+      )}
+      {parentKind && (
+        <label>
+          {field('parentId').label}
+          <select
+            name="parentId"
+            required
+            className="field"
+            defaultValue={editor?.parentId ?? ''}
+          >
+            <option value="">
+              Select {field('parentId').label.toLowerCase()}
+            </option>
+            {parents.data
+              ?.filter(
+                (parent) => parent.active || parent.id === editor?.parentId,
+              )
+              .map((parent) => (
+                <option value={parent.id} key={parent.id}>
+                  {parent.name}
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
+      {bankBranch && (
+        <label>
+          {field('bankId').label}
+          <select
+            name="bankId"
+            className="field"
+            required
+            defaultValue={editor?.bankId ?? ''}
+          >
+            <option value="">Select bank</option>
+            {banks.data
+              ?.filter((bank) => bank.active || bank.id === editor?.bankId)
+              .map((bank) => (
+                <option key={bank.id} value={bank.id}>
+                  {bank.name}
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
+      {shift && (
+        <>
+          <label>
+            {field('startTime').label}
+            <input
+              type="time"
+              className="field"
+              name="startTime"
+              required
+              defaultValue={editor?.startTime}
+            />
+          </label>
+          <label>
+            {field('endTime').label}
+            <input
+              type="time"
+              className="field"
+              name="endTime"
+              required
+              defaultValue={editor?.endTime}
+            />
+          </label>
+          <p className="text-xs text-muted sm:col-span-2">
+            An earlier end time means the shift ends the next day.
+          </p>
+        </>
+      )}
+      {showAddress && (
+        <label className="sm:col-span-2">
+          {field('address').label}
+          <textarea
+            className="field"
+            name="address"
+            required={field('address').required}
+            maxLength={500}
+            defaultValue={editor?.address ?? ''}
+          />
+        </label>
+      )}
+      {showDescription && (
+        <label className="sm:col-span-2">
+          {field('description').label}
+          <textarea
+            className="field"
+            name="description"
+            required={field('description').required}
+            maxLength={500}
+            defaultValue={editor?.description ?? ''}
+          />
+        </label>
+      )}
+      {heads && editor && view && (
+        <div className="sm:col-span-2">
+          <p className="mb-1.5">{field('head').label}</p>
+          <Head department={editor} readOnly />
+        </div>
+      )}
+      {heads && !editor && (
+        <p className="text-xs text-muted sm:col-span-2">
+          A department head can be assigned after the department is created and
+          employees are assigned to it.
+        </p>
+      )}
+      {!quickAdd && (
+        <label>
+          {field('status').label}
+          <select
+            className="field"
+            name="status"
+            defaultValue={editor ? status(editor) : 'ACTIVE'}
+          >
+            <option value="ACTIVE">Active</option>
+            <option value="INACTIVE">Inactive</option>
+          </select>
+        </label>
+      )}
+    </Editor>
+  );
+  if (quickAdd) return editorDialog;
   return (
     <section className="panel">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2>
           {title}{' '}
-          <span className="ml-1 text-xs text-muted">{query.data.length}</span>
+          <span className="ml-1 text-xs text-muted">
+            {query.data?.length ?? 0}
+          </span>
         </h2>
         <Button disabled={change.isPending} onClick={() => open(null)}>
           Add {fieldLabel}
@@ -397,164 +604,7 @@ export function References({
           </table>
         </div>
       )}
-      {editor !== undefined && (
-        <Editor
-          readOnly={view}
-          title={(view ? 'View ' : editor ? 'Edit ' : 'Add ') + fieldLabel}
-          onClose={() => setEditor(undefined)}
-          onSave={save}
-          pending={change.isPending}
-          error={change.error}
-        >
-          <label>
-            {nameLabel}
-            <input
-              name="name"
-              className="field"
-              maxLength={160}
-              defaultValue={editor?.name}
-              required
-            />
-          </label>
-          {showCode && (
-            <label>
-              {codeLabel}
-              {field('code').required ? '' : ' (optional)'}
-              <input
-                className="field uppercase"
-                name="code"
-                required={field('code').required}
-                maxLength={bankBranch ? 11 : 64}
-                defaultValue={editor?.code ?? ''}
-                pattern={
-                  bankBranch
-                    ? '[A-Za-z]{4}0[A-Za-z0-9]{6}'
-                    : '[A-Za-z0-9][A-Za-z0-9_\\-]*'
-                }
-                title="Letters, numbers, underscores and hyphens"
-              />
-            </label>
-          )}
-          {parentKind && (
-            <label>
-              {field('parentId').label}
-              <select
-                name="parentId"
-                required
-                className="field"
-                defaultValue={editor?.parentId ?? ''}
-              >
-                <option value="">
-                  Select {field('parentId').label.toLowerCase()}
-                </option>
-                {parents.data
-                  ?.filter(
-                    (parent) => parent.active || parent.id === editor?.parentId,
-                  )
-                  .map((parent) => (
-                    <option value={parent.id} key={parent.id}>
-                      {parent.name}
-                    </option>
-                  ))}
-              </select>
-            </label>
-          )}
-          {bankBranch && (
-            <label>
-              {field('bankId').label}
-              <select
-                name="bankId"
-                className="field"
-                required
-                defaultValue={editor?.bankId ?? ''}
-              >
-                <option value="">Select bank</option>
-                {banks.data
-                  ?.filter((bank) => bank.active || bank.id === editor?.bankId)
-                  .map((bank) => (
-                    <option key={bank.id} value={bank.id}>
-                      {bank.name}
-                    </option>
-                  ))}
-              </select>
-            </label>
-          )}
-          {shift && (
-            <>
-              <label>
-                {field('startTime').label}
-                <input
-                  type="time"
-                  className="field"
-                  name="startTime"
-                  required
-                  defaultValue={editor?.startTime}
-                />
-              </label>
-              <label>
-                {field('endTime').label}
-                <input
-                  type="time"
-                  className="field"
-                  name="endTime"
-                  required
-                  defaultValue={editor?.endTime}
-                />
-              </label>
-              <p className="text-xs text-muted sm:col-span-2">
-                An earlier end time means the shift ends the next day.
-              </p>
-            </>
-          )}
-          {showAddress && (
-            <label className="sm:col-span-2">
-              {field('address').label}
-              <textarea
-                className="field"
-                name="address"
-                required={field('address').required}
-                maxLength={500}
-                defaultValue={editor?.address ?? ''}
-              />
-            </label>
-          )}
-          {showDescription && (
-            <label className="sm:col-span-2">
-              {field('description').label}
-              <textarea
-                className="field"
-                name="description"
-                required={field('description').required}
-                maxLength={500}
-                defaultValue={editor?.description ?? ''}
-              />
-            </label>
-          )}
-          {heads && editor && view && (
-            <div className="sm:col-span-2">
-              <p className="mb-1.5">{field('head').label}</p>
-              <Head department={editor} readOnly />
-            </div>
-          )}
-          {heads && !editor && (
-            <p className="text-xs text-muted sm:col-span-2">
-              A department head can be assigned after the department is created
-              and employees are assigned to it.
-            </p>
-          )}
-          <label>
-            {field('status').label}
-            <select
-              className="field"
-              name="status"
-              defaultValue={editor ? status(editor) : 'ACTIVE'}
-            >
-              <option value="ACTIVE">Active</option>
-              <option value="INACTIVE">Inactive</option>
-            </select>
-          </label>
-        </Editor>
-      )}
+      {editorDialog}
     </section>
   );
 }

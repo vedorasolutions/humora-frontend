@@ -1,5 +1,7 @@
 'use client';
 
+import { Loader } from '@/components/ui/loader';
+
 import { useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -55,9 +57,7 @@ export function AuthGate({
   ) {
     return (
       <main className="mx-auto flex min-h-screen max-w-5xl items-center px-6">
-        <p className="text-sm text-muted" role="status">
-          Checking your session…
-        </p>
+        <Loader label="Checking your session" />
       </main>
     );
   }

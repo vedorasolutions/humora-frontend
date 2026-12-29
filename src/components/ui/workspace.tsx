@@ -118,14 +118,14 @@ export function StatusBadge({ status }: { status: string }) {
     'LOCKED',
     'FINALIZED',
   ].includes(normalized)
-    ? 'bg-emerald-400/10 text-emerald-700 dark:text-emerald-300'
+    ? 'bg-emerald-400/10 text-emerald-700'
     : ['REJECTED', 'REVOKED', 'SUSPENDED', 'SEPARATED', 'INVALIDATED'].includes(
           normalized,
         )
-      ? 'bg-rose-400/10 text-rose-700 dark:text-rose-300'
+      ? 'bg-rose-400/10 text-rose-700'
       : ['DRAFT', 'INACTIVE', 'ARCHIVED', 'CANCELLED'].includes(normalized)
         ? 'bg-surface-raised text-muted'
-        : 'bg-amber-400/10 text-amber-700 dark:text-amber-300';
+        : 'bg-amber-400/10 text-amber-700';
   return (
     <span
       className={
@@ -194,52 +194,57 @@ export function useList<T>(
   );
   const pages = Math.ceil(filtered.length / 10);
   const page = Math.max(0, Math.min(index, pages - 1));
+  const searchControl = (
+    <div className="relative min-w-0 w-full">
+      <Search
+        size={16}
+        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+        aria-hidden
+      />
+      <input
+        type="search"
+        className="field w-full !pl-9"
+        placeholder={placeholder}
+        aria-label={placeholder}
+        value={search}
+        onChange={(e) => {
+          setSearch(e.target.value);
+          setIndex(0);
+        }}
+      />
+    </div>
+  );
+  const paginationControls = pages > 1 ? (
+    <>
+      <Button
+        variant="outline"
+        disabled={!page}
+        onClick={() => setIndex(page - 1)}
+      >
+        <ChevronLeft size={15} /> Previous
+      </Button>
+      <span className="rounded-lg border border-border bg-surface-raised px-3 py-2 tabular-nums text-muted">
+        {page + 1} / {pages}
+      </span>
+      <Button
+        variant="outline"
+        disabled={page + 1 >= pages}
+        onClick={() => setIndex(page + 1)}
+      >
+        Next <ChevronRight size={15} />
+      </Button>
+    </>
+  ) : !filtered.length && rows.length > 0 ? (
+    <span role="status">No matching results</span>
+  ) : null;
   return {
     rows: filtered.slice(page * 10, page * 10 + 10),
+    searchControl,
+    paginationControls,
     controls: (
       <div className="my-3 flex flex-wrap items-center gap-2 text-sm">
-        <div className="relative w-full sm:w-auto">
-          <Search
-            size={16}
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
-            aria-hidden
-          />
-          <input
-            type="search"
-            className="field w-full !pl-9 sm:w-64"
-            placeholder={placeholder}
-            aria-label={placeholder}
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setIndex(0);
-            }}
-          />
-        </div>
-        {pages > 1 && (
-          <>
-            <Button
-              variant="outline"
-              disabled={!page}
-              onClick={() => setIndex(page - 1)}
-            >
-              <ChevronLeft size={15} /> Previous
-            </Button>
-            <span className="rounded-lg border border-border bg-surface-raised px-3 py-2 tabular-nums text-muted">
-              {page + 1} / {pages}
-            </span>
-            <Button
-              variant="outline"
-              disabled={page + 1 >= pages}
-              onClick={() => setIndex(page + 1)}
-            >
-              Next <ChevronRight size={15} />
-            </Button>
-          </>
-        )}
-        {!filtered.length && rows.length > 0 && (
-          <span role="status">No matching results</span>
-        )}
+        <div className="w-full sm:w-64">{searchControl}</div>
+        {paginationControls}
       </div>
     ),
   };

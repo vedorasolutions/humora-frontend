@@ -1,5 +1,7 @@
 'use client';
 
+import { Loader } from '@/components/ui/loader';
+
 import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -220,7 +222,7 @@ export function TenantAdminPage() {
       </PageHeader>
       <div className="space-y-6">
         {dataError && (
-          <p className="text-sm text-rose-700 dark:text-rose-300" role="alert">
+          <p className="text-sm text-rose-700" role="alert">
             {getErrorMessage(dataError)}
           </p>
         )}
@@ -229,9 +231,7 @@ export function TenantAdminPage() {
           branches.isLoading ||
           roles.isLoading ||
           permissions.isLoading) && (
-          <p className="text-sm text-muted" role="status">
-            Loading tenant administration…
-          </p>
+          <Loader label="Loading tenant administration" />
         )}
 
         <section className="grid gap-6 empty:hidden lg:grid-cols-2">
@@ -834,9 +834,7 @@ function PermissionChoices({
             <span className="font-medium">{permission.code}</span>
             <span className="ml-1 text-muted">{permission.description}</span>
             {permission.sensitive && (
-              <span className="ml-1 text-amber-700 dark:text-amber-300">
-                Sensitive
-              </span>
+              <span className="ml-1 text-amber-700">Sensitive</span>
             )}
           </span>
         </label>

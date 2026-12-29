@@ -1,4 +1,6 @@
 'use client';
+
+import { Loader } from '@/components/ui/loader';
 import { PageHeader } from '@/components/ui/workspace';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -1004,7 +1006,9 @@ function Breakdown({ result }: { result: Result }) {
       specialAllowance: ['SPECIAL', 'SPECIAL_ALLOWANCE'],
     };
     const component = result.components.find((item) =>
-      result.structureSetup ? item.code === code : aliases[key].includes(item.code),
+      result.structureSetup
+        ? item.code === code
+        : aliases[key].includes(item.code),
     );
     return [label, component?.amount ?? '0.00'];
   });
@@ -1747,7 +1751,7 @@ function AssignmentList({
                   </div>
                 ))}
               </dl>
-              {audit.isLoading && <p>Loading audit history…</p>}
+              {audit.isLoading && <Loader label="Loading audit history" />}
               {audit.isError && <p role="alert">{audit.error.message}</p>}
               <ol className="mt-3 space-y-2">
                 {audit.data?.audit.map((event) => (
@@ -1880,7 +1884,13 @@ export function SalarySetup({
   return (
     <div className="space-y-5">
       <PageHeader
-        title={active === 'structures' ? 'Salary Structure' : active === 'assignments' ? 'Employee Salary Setup' : 'Salary Setup'}
+        title={
+          active === 'structures'
+            ? 'Salary Structure'
+            : active === 'assignments'
+              ? 'Employee Salary Setup'
+              : 'Salary Setup'
+        }
         icon="payroll"
         subtitle="Build salary structures, simulate monthly amounts and approve employee salary revisions."
       />
@@ -1921,7 +1931,7 @@ export function SalarySetup({
           </Link>
         )}
       </div>
-      {query.isLoading && <p>Loading salary setup…</p>}
+      {query.isLoading && <Loader label="Loading salary setup" />}
       {query.isError && <p role="alert">{query.error.message}</p>}
       {message && (
         <p

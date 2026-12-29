@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
+import { ArrowUpRight, EllipsisVertical, UserRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PageHeader, StatusBadge, useList } from '@/components/ui/workspace';
 import { useAccess } from '../workspace/navigation';
@@ -27,7 +28,15 @@ import {
   type Detail,
   type Item,
 } from './shared';
-export function Photo({ row, path }: { row: Row; path?: string }) {
+export function Photo({
+  row,
+  path,
+  large = false,
+}: {
+  row: Row;
+  path?: string;
+  large?: boolean;
+}) {
   const [src, set] = useState('');
   useEffect(() => {
     if (!row.photo) return;
@@ -49,7 +58,10 @@ export function Photo({ row, path }: { row: Row; path?: string }) {
   return (
     <span
       aria-hidden
-      className="grid size-9 shrink-0 place-items-center rounded-full bg-accent/10 bg-cover bg-center text-accent"
+      className={
+        'grid shrink-0 place-items-center rounded-full bg-accent/10 bg-cover bg-center text-accent ' +
+        (large ? 'size-14 text-xl font-semibold' : 'size-9')
+      }
       style={{ backgroundImage: src ? 'url(' + src + ')' : undefined }}
     >
       {!src && row.firstName[0]}
@@ -61,30 +73,40 @@ export function Employees({
   create,
   edit,
   failed,
+  saved,
   embedded = false,
 }: {
   id?: string;
   create?: string;
   edit?: string;
   failed?: string;
+  saved?: string;
   embedded?: boolean;
 }) {
   const can = useAccess();
   if (!can('employees.read')) return <p>Directory access required.</p>;
   if (create && can('employees.manage')) return <Onboarding />;
   return (
-    <Directory id={id} edit={!!edit} failed={!!failed} embedded={embedded} />
+    <Directory
+      id={id}
+      edit={!!edit}
+      failed={!!failed}
+      saved={saved}
+      embedded={embedded}
+    />
   );
 }
 function Directory({
   id,
   edit,
   failed,
+  saved,
   embedded,
 }: {
   id?: string;
   edit: boolean;
   failed: boolean;
+  saved?: string;
   embedded: boolean;
 }) {
   const base = usePathname();
@@ -106,8 +128,9 @@ function Directory({
     sort === 'Code' ? r.code : sort === 'Newest' ? r.joiningDate : full(r);
   rows.sort(
     (a, b) =>
+      Number(b.id === saved) - Number(a.id === saved) ||
       key(a).localeCompare(key(b), undefined, { numeric: true }) *
-      (sort === 'Newest' ? -1 : 1),
+        (sort === 'Newest' ? -1 : 1),
   );
   const list = useList(
     rows,
@@ -121,7 +144,7 @@ function Directory({
       ].join(' '),
     'Search employees',
   );
-  if (query.error || !query.data)
+  if (query.error || !query.data || (saved && query.isFetching))
     return <Loading error={query.error} retry={query.refetch} />;
   if (id) {
     const row = all.find((r) => r.id === id);
@@ -144,7 +167,7 @@ function Directory({
   ) {
     return (
       <select
-        className="field"
+        className="field min-w-0 w-full"
         aria-label={name}
         value={v}
         onChange={(e) => set(e.target.value)}
@@ -199,32 +222,65 @@ function Directory({
             <div className="flex gap-2">{actions}</div>
           </div>
         )}
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          {list.controls}
-          {selectFilter(
-            'All branches',
-            all.map((r) => r.branch.name),
-            branch,
-            choose,
+        <div className="@container my-3">
+          <div className="grid w-full grid-cols-1 items-center gap-2 text-sm @sm:grid-cols-2 @3xl:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]">
+            <div className="min-w-0 @sm:col-span-2 @3xl:col-span-1">
+              {list.searchControl}
+            </div>
+            {selectFilter(
+              'All branches',
+              all.map((r) => r.branch.name),
+              branch,
+              choose,
+            )}
+            {selectFilter(
+              'All departments',
+              all.map((r) => r.department?.name),
+              department,
+              select,
+            )}
+            {selectFilter(
+              'All statuses',
+              all.map((r) => r.status),
+              status,
+              filter,
+            )}
+            {selectFilter('Sort', ['Name', 'Code', 'Newest'], sort, order)}
+          </div>
+          {list.paginationControls && (
+            <div className="mt-3 flex flex-wrap items-center justify-end gap-2 text-sm">
+              {list.paginationControls}
+            </div>
           )}
-          {selectFilter(
-            'All departments',
-            all.map((r) => r.department?.name),
-            department,
-            select,
-          )}
-          {selectFilter(
-            'All statuses',
-            all.map((r) => r.status),
-            status,
-            filter,
-          )}
-          {selectFilter('Sort', ['Name', 'Code', 'Newest'], sort, order)}
         </div>
+        {base === '/app/masters' &&
+          saved &&
+          all.some((r) => r.id === saved) && (
+            <p role="status" className="mb-3 text-sm text-muted">
+              Employee record saved.{' '}
+              {failed &&
+                'Invitation failed. Open the employee profile to retry.'}
+            </p>
+          )}
         {!rows.length ? (
           <p className="py-8 text-center text-muted">
             No employees in this view.
           </p>
+        ) : base === '/app/masters' ? (
+          <div className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            {list.rows.map((row) => (
+              <EmployeeCard
+                key={row.id}
+                row={row}
+                base={base}
+                saved={row.id === saved}
+                failed={row.id === saved && failed}
+                canEdit={can('employees.manage')}
+                canChangeStatus={can('employees.lifecycle')}
+                canViewSalary={can('salary.read')}
+              />
+            ))}
+          </div>
         ) : (
           <div className="workspace-table overflow-x-auto">
             <table className="w-full min-w-[980px] text-left text-sm">
@@ -309,6 +365,175 @@ function Directory({
         )}
       </section>
     </main>
+  );
+}
+function EmployeeCard({
+  row,
+  base,
+  saved,
+  failed,
+  canEdit,
+  canChangeStatus,
+  canViewSalary,
+}: {
+  row: Row;
+  base: string;
+  saved: boolean;
+  failed: boolean;
+  canEdit: boolean;
+  canChangeStatus: boolean;
+  canViewSalary: boolean;
+}) {
+  const url = base + '?id=' + encodeURIComponent(row.id);
+  const save = useSave();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const path = '/employees/' + row.id;
+  function changeStatus(status: string) {
+    setMenuOpen(false);
+    save.mutate({ path: path + '/status', body: { status } });
+  }
+  const details = [
+    ['Branch', row.branch.name],
+    ['Department', row.department?.name],
+    ['Employment type', row.employmentType?.name],
+    ['Manager', full(row.manager)],
+    ['Joined', row.joiningDate.slice(0, 10)],
+  ];
+  return (
+    <article
+      className={
+        'workspace-metric relative flex flex-col gap-4 !p-4 transition-colors hover:border-accent/60 ' +
+        (saved ? '!border-accent' : '')
+      }
+    >
+      <Link
+        href={url + (failed ? '&failed=1' : '')}
+        aria-label={'View ' + full(row)}
+        className="flex min-w-0 flex-1 flex-col gap-4 rounded-lg after:absolute after:inset-0 after:rounded-xl"
+      >
+        <div className="flex items-start gap-3">
+          <Photo row={row} large />
+          <div className="min-w-0 flex-1">
+            <h3 className="break-words text-base font-semibold">{full(row)}</h3>
+            <p className="break-words text-xs text-muted">{row.code}</p>
+            <p className="mt-1 break-words text-sm text-muted">
+              {row.designation?.name || 'Designation unspecified'}
+            </p>
+          </div>
+          {canEdit || canChangeStatus ? (
+            <span className="size-8 shrink-0" aria-hidden />
+          ) : (
+            <ArrowUpRight size={17} className="shrink-0 text-accent" aria-hidden />
+          )}
+        </div>
+        <div>
+          <StatusBadge status={row.status} />
+        </div>
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
+          {details.map(([label, value]) => (
+            <div key={label} className="min-w-0">
+              <dt className="text-xs text-muted">{label}</dt>
+              <dd className="mt-0.5 break-words">{value || '—'}</dd>
+            </div>
+          ))}
+        </dl>
+      </Link>
+      {(canEdit || canChangeStatus) && (
+        <div className="absolute right-3 top-3 z-20">
+          <button
+            type="button"
+            aria-label={'Actions for ' + full(row)}
+            aria-expanded={menuOpen}
+            className="grid size-8 place-items-center rounded-lg hover:bg-surface-raised"
+            disabled={save.isPending}
+            onClick={() => setMenuOpen(!menuOpen)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') setMenuOpen(false);
+            }}
+          >
+            <EllipsisVertical size={19} />
+          </button>
+          {menuOpen && (
+            <>
+              <button
+                type="button"
+                aria-label="Close employee actions"
+                tabIndex={-1}
+                className="fixed inset-0 cursor-default"
+                onClick={() => setMenuOpen(false)}
+              />
+              <div className="absolute right-0 top-full z-10 mt-1 w-36 rounded-lg border border-border bg-surface p-1 text-sm shadow-lg [&>button]:block [&>button]:w-full [&>button]:rounded [&>button]:px-3 [&>button]:py-2 [&>button]:text-left [&>button:hover]:bg-surface-raised [&>button:disabled]:opacity-50">
+                {canEdit && (
+                  <>
+                    <Link
+                      className="block rounded px-3 py-2 hover:bg-surface-raised"
+                      href={url + '&edit=1'}
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      Edit
+                    </Link>
+                    <button type="button" className="text-rose-600" onClick={() => {
+                      setMenuOpen(false);
+                      save.reset();
+                      setConfirmDelete(true);
+                    }}>
+                      Delete
+                    </button>
+                  </>
+                )}
+                {canChangeStatus && (
+                  <>
+                    <button type="button" disabled={!['Upcoming', 'Inactive', 'Notice Period'].includes(row.status)} onClick={() => changeStatus('Active')}>
+                      Active
+                    </button>
+                    <button type="button" disabled={!['Upcoming', 'Active'].includes(row.status)} onClick={() => changeStatus('Inactive')}>
+                      Inactive
+                    </button>
+                  </>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+      {confirmDelete && (
+        <Editor
+          title="Do you want to delete?"
+          pending={save.isPending}
+          error={save.error}
+          cancelLabel="No"
+          saveLabel="Yes"
+          onClose={() => setConfirmDelete(false)}
+          onSave={() => save.mutate(
+            { path, method: 'DELETE', body: {} },
+            { onSuccess: () => setConfirmDelete(false) },
+          )}
+        >
+          <p className="col-span-full">{full(row)} · {row.code}</p>
+        </Editor>
+      )}
+      <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3 text-sm">
+        <Link
+          className="relative z-10 inline-flex items-center gap-1.5 rounded-lg px-2 py-2 text-accent hover:bg-surface-raised"
+          href={url + (failed ? '&failed=1' : '')}
+          aria-label={'View profile of ' + full(row)}
+        >
+          <UserRound size={15} /> View
+        </Link>
+        {canViewSalary && (
+          <Link
+            className="relative z-10 ml-auto rounded-lg px-2 py-2 text-accent hover:bg-surface-raised"
+            href={
+              '/app/salary-setup?section=assignments&employeeId=' +
+              encodeURIComponent(row.id)
+            }
+          >
+            Salary Setup
+          </Link>
+        )}
+      </div>
+    </article>
   );
 }
 function Profile({
@@ -494,7 +719,7 @@ function Profile({
                 {d.portalEmail}
               </p>
               {failed && (
-                <p role="alert" className="text-amber-700 dark:text-amber-300">
+                <p role="alert" className="text-amber-700">
                   Employee saved. The invitation failed. Check email and retry.
                 </p>
               )}
@@ -631,7 +856,7 @@ function Profile({
             </>
           )}
           {['Separated', 'Inactive'].includes(action) && (
-            <p className="col-span-full text-amber-700 dark:text-amber-300">
+            <p className="col-span-full text-amber-700">
               This revokes linked portal access immediately.
             </p>
           )}

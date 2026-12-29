@@ -1,4 +1,6 @@
 'use client';
+
+import { Loader } from '@/components/ui/loader';
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getSession } from '@/lib/auth-api';
@@ -127,7 +129,7 @@ export function MyBalances() {
       {q.error ? (
         <p className="text-muted">{message(q.error)}</p>
       ) : !q.data ? (
-        'Loading...'
+        <Loader label="Loading leave balances" />
       ) : !rows.length ? (
         'No policy assigned.'
       ) : (
@@ -296,9 +298,7 @@ function RequestFields({ rows }: { rows: Balance[] }) {
           {b.rule.min} to {b.rule.max} days / {b.rule.advance} days notice /{' '}
           {b.rule.back} days backdating
         </p>
-        {q.error && (
-          <p className="text-rose-700 dark:text-rose-300">{message(q.error)}</p>
-        )}
+        {q.error && <p className="text-rose-700">{message(q.error)}</p>}
       </div>
       <label className="sm:col-span-2">
         Reason
@@ -420,7 +420,7 @@ function Detail({
       ))}
       <p>Leave status / {a.status}</p>
       {a.cancelling && (
-        <p className="text-amber-700 dark:text-amber-300">
+        <p className="text-amber-700">
           Cancellation pending. Leave remains approved.
         </p>
       )}

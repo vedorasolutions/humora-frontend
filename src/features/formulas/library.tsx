@@ -1,4 +1,6 @@
 'use client';
+
+import { Loader } from '@/components/ui/loader';
 import { PageHeader } from '@/components/ui/workspace';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -98,7 +100,7 @@ export function FormulaLibrary({
         subtitle="Configure, simulate and approve tenant calculation rules."
       />
       {query.isError && <p role="alert">{query.error.message}</p>}
-      {query.isLoading && <p>Loading formulas…</p>}
+      {query.isLoading && <Loader label="Loading formulas" />}
       <div className="grid gap-5 lg:grid-cols-[minmax(230px,1fr)_2fr]">
         <section className="workspace-form space-y-3">
           <input
@@ -149,7 +151,7 @@ export function FormulaLibrary({
             <>
               <h2 className="text-xl font-semibold">{template.name}</h2>
               {template.statutory && (
-                <p className="text-amber-700 dark:text-amber-300">
+                <p className="text-amber-700">
                   Activation blocked pending statutory verification.
                 </p>
               )}

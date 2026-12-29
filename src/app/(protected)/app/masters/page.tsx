@@ -9,12 +9,17 @@ export default async function Page({
     create?: string;
     failed?: string;
     records?: string;
+    saved?: string;
   }>;
 }) {
   const params = await searchParams;
   return params.id || params.create ? (
     <Employees {...params} />
   ) : (
-    <EmployeeMaster />
+    <EmployeeMaster
+      key={params.saved}
+      saved={params.saved}
+      failed={params.failed}
+    />
   );
 }

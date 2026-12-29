@@ -172,7 +172,7 @@ export function navigation(permissions: string[], hasReports = false) {
     },
     {
       href: '/app/settings',
-      title: 'Company Configuration',
+      title: 'Feature & Options',
       icon: Settings,
       visible:
         admin ||
@@ -190,7 +190,6 @@ export function navigation(permissions: string[], hasReports = false) {
 
 export const functionalGroups = [
   { href: '/app', children: [] },
-  { href: '/app/financial-year', children: [] },
   { href: '/app/masters', children: [] },
   { href: '/app/sub-master', children: [] },
   { href: '/app/self-service', children: [] },

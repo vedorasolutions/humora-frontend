@@ -44,13 +44,13 @@ export function Bars({
   );
 }
 const colors = [
-  '#8b5bd6',
-  '#b18aef',
-  '#d38bd3',
-  '#7d68c7',
-  '#c6a4f4',
-  '#e2a5df',
-  '#9a7ce0',
+  'var(--chart-1)',
+  'var(--chart-2)',
+  'var(--chart-3)',
+  'var(--chart-4)',
+  'var(--chart-5)',
+  'var(--chart-6)',
+  'var(--chart-7)',
 ];
 
 type ChartValue = { label: string; value: number; color?: string };

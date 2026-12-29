@@ -6,6 +6,9 @@ import {
   BriefcaseBusiness,
   Wallet,
   GraduationCap,
+  Eye,
+  EyeOff,
+  Plus,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/workspace';
@@ -25,6 +28,23 @@ import {
 } from './shared';
 import { employeeField, formPath, type FormSettings } from './form-fields';
 import { EmployeeIdPreview } from './employee-id-preview';
+import { References } from '../organization/references';
+import {
+  referenceLabels,
+  type ReferenceKind,
+} from '../organization/reference-fields';
+
+const employeeReferenceKinds: Record<string, ReferenceKind | undefined> = {
+  branchId: 'branches',
+  departmentId: 'departments',
+  designationId: 'designations',
+  employmentTypeId: 'employment-types',
+  categoryId: 'employee-categories',
+  qualificationId: 'qualifications',
+  gradeId: 'grades',
+  shiftId: 'shifts',
+  bankId: 'banks',
+};
 export function Entries({
   name,
   value,
@@ -108,6 +128,11 @@ export function Onboarding({ row }: { row?: Detail }) {
       ...initial(row),
     })),
     [photo, picture] = useState<File>();
+  const [showPassword, setShowPassword] = useState(false);
+  const [addingMaster, setAddingMaster] = useState<{
+    field: string;
+    kind: ReferenceKind;
+  }>();
   const back =
     base +
     (row ? '?id=' + row.id : base === '/app/masters' ? '?records=1' : '');
@@ -468,8 +493,7 @@ export function Onboarding({ row }: { row?: Detail }) {
       );
     const required =
       definition.required ||
-      (formalQualification && ['institution', 'passingYear'].includes(k)) ||
-      (k === 'officialEmail' && !!data.invite);
+      (formalQualification && ['institution', 'passingYear'].includes(k));
     const items = options[k]?.filter(
       (item) => k !== 'managerId' || item.id !== row?.id,
     );
@@ -486,6 +510,14 @@ export function Onboarding({ row }: { row?: Detail }) {
         (k === 'officialEmail' && !!row?.portalEmail),
       onChange: (e: { target: { value: string } }) => update(k, e.target.value),
     };
+    const masterKind = employeeReferenceKinds[k];
+    const canAddMaster =
+      !!items &&
+      !!masterKind &&
+      (required || k === 'shiftId' || k === 'bankId') &&
+      can(
+        masterKind === 'branches' ? 'branches.manage' : 'organization.manage',
+      );
     const number = k === 'passingYear' || k === 'probationPeriod';
     const type = dates.includes(k)
       ? 'date'
@@ -498,77 +530,91 @@ export function Onboarding({ row }: { row?: Detail }) {
             : 'text';
     return (
       <div key={k}>
-        <label>
-          {definition.label}
-          {k === 'probationPeriod' ? ' (months)' : ''}
-          {required ? ' *' : ''}
-          {items ? (
-            <select {...props}>
-              <option value="">
-                {row?.hiddenManager && k === 'managerId'
-                  ? 'Outside branch scope'
-                  : 'Select'}
-              </option>
-              {current && !items.some((item) => item.id === current) && (
-                <option value={current}>
-                  {(k === 'categoryId'
-                    ? row?.category?.name
-                    : k === 'qualificationId'
-                      ? row?.qualification?.name
-                      : undefined) ?? 'Existing selection'}
+        <div className="flex items-end gap-2">
+          <label className="min-w-0 flex-1">
+            {definition.label}
+            {k === 'probationPeriod' ? ' (months)' : ''}
+            {required ? ' *' : ''}
+            {items ? (
+              <select {...props}>
+                <option value="">
+                  {row?.hiddenManager && k === 'managerId'
+                    ? 'Outside branch scope'
+                    : 'Select'}
                 </option>
-              )}
-              {items.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <input
-              {...props}
-              maxLength={
-                k === 'firstName' || k === 'lastName'
-                  ? 100
-                  : k === 'ifsc'
-                    ? 11
-                    : k === 'accountNumber'
-                      ? 34
-                      : 500
-              }
-              type={type}
-              min={
-                k === 'passingYear'
-                  ? 1900
-                  : k === 'probationPeriod'
-                    ? 0
-                    : k === 'confirmationDate'
-                      ? data.joiningDate
+                {current && !items.some((item) => item.id === current) && (
+                  <option value={current}>
+                    {(k === 'categoryId'
+                      ? row?.category?.name
+                      : k === 'qualificationId'
+                        ? row?.qualification?.name
+                        : undefined) ?? 'Existing selection'}
+                  </option>
+                )}
+                {items.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                {...props}
+                maxLength={
+                  k === 'firstName' || k === 'lastName'
+                    ? 100
+                    : k === 'ifsc'
+                      ? 11
+                      : k === 'accountNumber'
+                        ? 34
+                        : 500
+                }
+                type={type}
+                min={
+                  k === 'passingYear'
+                    ? 1900
+                    : k === 'probationPeriod'
+                      ? 0
+                      : k === 'confirmationDate'
+                        ? data.joiningDate
+                        : undefined
+                }
+                max={
+                  k === 'passingYear'
+                    ? new Date().getFullYear()
+                    : k === 'probationPeriod'
+                      ? 120
                       : undefined
-              }
-              max={
-                k === 'passingYear'
-                  ? new Date().getFullYear()
-                  : k === 'probationPeriod'
-                    ? 120
-                    : undefined
-              }
-              step={number ? 1 : undefined}
-              inputMode={k === 'accountNumber' ? 'numeric' : undefined}
-              pattern={
-                k === 'ifsc'
-                  ? '[A-Za-z]{4}0[A-Za-z0-9]{6}'
-                  : k === 'accountNumber'
-                    ? '[0-9]+'
-                    : undefined
-              }
-              autoComplete="off"
-              placeholder={
-                row?.masked?.[k] || (k === 'mobile' ? '+91 XXXXXXXXXX' : '')
-              }
-            />
+                }
+                step={number ? 1 : undefined}
+                inputMode={k === 'accountNumber' ? 'numeric' : undefined}
+                pattern={
+                  k === 'ifsc'
+                    ? '[A-Za-z]{4}0[A-Za-z0-9]{6}'
+                    : k === 'accountNumber'
+                      ? '[0-9]+'
+                      : undefined
+                }
+                autoComplete="off"
+                placeholder={
+                  row?.masked?.[k] || (k === 'mobile' ? '+91 XXXXXXXXXX' : '')
+                }
+              />
+            )}
+          </label>
+          {canAddMaster && masterKind && (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-10 shrink-0 px-3"
+              title={'Add ' + referenceLabels[masterKind] + ' to Sub Master'}
+              aria-label={'Add ' + referenceLabels[masterKind]}
+              onClick={() => setAddingMaster({ field: k, kind: masterKind })}
+            >
+              <Plus size={16} /> Add
+            </Button>
           )}
-        </label>
+        </div>
         {definition.requirement && (
           <p className="mt-1 text-xs text-muted">{definition.requirement}</p>
         )}
@@ -593,7 +639,10 @@ export function Onboarding({ row }: { row?: Detail }) {
       {
         onSuccess: (r) =>
           router.replace(
-            base + '?id=' + r.id + (r.inviteFailed ? '&failed=1' : ''),
+            base +
+              (base === '/app/masters' ? '?records=1&saved=' : '?id=') +
+              encodeURIComponent(r.id) +
+              (r.inviteFailed ? '&failed=1' : ''),
           ),
       },
     );
@@ -605,32 +654,32 @@ export function Onboarding({ row }: { row?: Detail }) {
         title={row ? 'Edit employee' : 'Add employee'}
         subtitle="Complete the employee details and save the record."
       >
-        <Link className={link} href={back}>
+        <Link
+          className={
+            link +
+            ' inline-flex h-10 items-center justify-center rounded-lg px-3'
+          }
+          href={back}
+        >
           Cancel
         </Link>
+        <Button
+          type="submit"
+          form="employee-master-form"
+          disabled={save.isPending}
+        >
+          {save.isPending ? 'Saving…' : 'Save'}
+        </Button>
       </PageHeader>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_19rem]">
         <form
-          className="panel min-w-0"
+          id="employee-master-form"
+          className="panel min-w-0 [&_input.field]:h-10 [&_select.field]:h-10"
           onSubmit={(e) => {
             e.preventDefault();
             submit();
           }}
         >
-          <nav
-            aria-label="Employee form sections"
-            className="mb-5 flex flex-wrap gap-2 border-b border-border pb-4"
-          >
-            {masterGroups.map((_, i) => (
-              <a
-                key={i}
-                className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-surface-raised"
-                href={'#employee-section-' + i}
-              >
-                {masterSections[i]}
-              </a>
-            ))}
-          </nav>
           <fieldset disabled={save.isPending} className="space-y-5 text-sm">
             {masterGroups.map((_, i) => {
               const Icon = [
@@ -657,19 +706,48 @@ export function Onboarding({ row }: { row?: Detail }) {
                       {masterSections[i]}
                     </h2>
                   </header>
-                  <div className="grid gap-4 p-4 sm:grid-cols-2 2xl:grid-cols-3">
+                  <div className="grid items-start gap-x-4 gap-y-4 p-4 sm:grid-cols-2 2xl:grid-cols-3">
                     {fields.map(field)}
-                    {i === 1 && !row && can('members.invite') && (
-                      <label className="col-span-full">
-                        <input
-                          type="checkbox"
-                          checked={!!data.invite}
-                          onChange={(e) =>
-                            update('invite', e.target.checked ? 'yes' : '')
-                          }
-                        />{' '}
-                        Invite employee to portal
-                      </label>
+                    {i === 1 && !row?.membership && can('members.invite') && (
+                      <div>
+                        <label htmlFor="employee-password">
+                          Password (optional)
+                        </label>
+                        <div className="relative mt-1">
+                          <input
+                            id="employee-password"
+                            className="field block w-full !pr-12"
+                            type={showPassword ? 'text' : 'password'}
+                            autoComplete="new-password"
+                            minLength={8}
+                            maxLength={128}
+                            value={data.password || ''}
+                            onChange={(e) => update('password', e.target.value)}
+                          />
+                          <button
+                            type="button"
+                            aria-label={
+                              showPassword ? 'Hide password' : 'Show password'
+                            }
+                            aria-pressed={showPassword}
+                            onClick={() =>
+                              setShowPassword((visible) => !visible)
+                            }
+                            className="absolute inset-y-0 right-0 flex items-center rounded-r-lg px-3 text-muted hover:text-foreground focus-visible:outline-accent"
+                          >
+                            {showPassword ? (
+                              <EyeOff size={18} />
+                            ) : (
+                              <Eye size={18} />
+                            )}
+                          </button>
+                        </div>
+                        <span className="mt-1 block text-xs text-muted">
+                          At least 8 characters. The employee can sign in with
+                          their official or personal email and this password
+                          once active.
+                        </span>
+                      </div>
                     )}
                     {i === 2 && privateAccess && (
                       <p className="col-span-full text-xs text-muted">
@@ -684,7 +762,7 @@ export function Onboarding({ row }: { row?: Detail }) {
             })}
           </fieldset>
           {save.error && (
-            <p className="mt-4 text-rose-700 dark:text-rose-300" role="alert">
+            <p className="mt-4 text-rose-700" role="alert">
               {message(save.error)}
             </p>
           )}
@@ -720,6 +798,20 @@ export function Onboarding({ row }: { row?: Detail }) {
           }
         />
       </div>
+      {addingMaster && (
+        <References
+          key={addingMaster.kind}
+          kind={addingMaster.kind}
+          title={referenceLabels[addingMaster.kind]}
+          quickAdd={{
+            onClose: () => setAddingMaster(undefined),
+            onCreated: (id) => {
+              update(addingMaster.field, id);
+              setAddingMaster(undefined);
+            },
+          }}
+        />
+      )}
     </main>
   );
 }

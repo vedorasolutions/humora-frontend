@@ -1,3 +1,4 @@
+import { Loader } from '@/components/ui/loader';
 import { Suspense } from 'react';
 import { LoginForm } from '@/features/auth/login-form';
 
@@ -6,9 +7,7 @@ export default function LoginPage() {
     <Suspense
       fallback={
         <main className="mx-auto flex min-h-screen max-w-5xl items-center px-6">
-          <p className="text-sm text-muted" role="status">
-            Loading sign-in…
-          </p>
+          <Loader label="Loading sign-in" />
         </main>
       }
     >

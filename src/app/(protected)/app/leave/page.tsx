@@ -1,4 +1,6 @@
 'use client';
+
+import { Loader } from '@/components/ui/loader';
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { PageHeader } from '@/components/ui/workspace';
@@ -38,7 +40,7 @@ function LeaveContent() {
 
 export default function LeavePage() {
   return (
-    <Suspense fallback={<p>Loading leave…</p>}>
+    <Suspense fallback={<Loader label="Loading leave" />}>
       <LeaveContent />
     </Suspense>
   );

@@ -11,14 +11,14 @@ const themeEvent = 'humora-theme-change';
 type Theme = 'light' | 'dark';
 
 function getTheme(): Theme {
-  return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+  return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
 }
 
 function subscribe(callback: () => void) {
   function sync(event: StorageEvent) {
     if (event.key === themeKey || event.key === null) {
       document.documentElement.dataset.theme =
-        event.newValue === 'light' ? 'light' : 'dark';
+        event.newValue === 'dark' ? 'dark' : 'light';
       callback();
     }
   }
@@ -31,7 +31,7 @@ function subscribe(callback: () => void) {
 }
 
 function useTheme() {
-  return useSyncExternalStore(subscribe, getTheme, () => 'dark' as const);
+  return useSyncExternalStore(subscribe, getTheme, () => 'light' as const);
 }
 
 export function ThemeToggle({ className }: { className?: string }) {

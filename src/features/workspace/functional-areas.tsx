@@ -1,5 +1,7 @@
 'use client';
 
+import { Loader } from '@/components/ui/loader';
+
 import Link from 'next/link';
 import { useContext, useState } from 'react';
 import {
@@ -203,9 +205,7 @@ function WorkforceOverview({ children }: { children: React.ReactNode }) {
           </Link>
         </div>
         {query.isPending ? (
-          <p role="status" className="p-5 text-sm text-muted">
-            Loading employees…
-          </p>
+          <Loader label="Loading employees" />
         ) : query.isError ? null : latest.length === 0 ? (
           <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
             <span className="workflow-icon !size-12">
@@ -625,11 +625,7 @@ export function SetupReadiness({
           </Link>
         )}
       </div>
-      {query.isPending && (
-        <p role="status" className="text-sm text-muted">
-          Checking configuration…
-        </p>
-      )}
+      {query.isPending && <Loader label="Checking configuration" />}
       {query.isError && (
         <p role="alert" className="text-sm text-destructive">
           Unable to check setup.{' '}
@@ -678,7 +674,7 @@ export function SetupReadiness({
                 {step.configured ? (
                   <CheckCircle2
                     size={20}
-                    className="shrink-0 text-emerald-600 dark:text-emerald-400"
+                    className="shrink-0 text-emerald-600"
                   />
                 ) : (
                   <CircleDashed size={20} className="shrink-0 text-muted" />
@@ -703,7 +699,7 @@ export function SetupReadiness({
           className="inline-flex items-center gap-2 text-sm text-accent"
           href="/app/settings"
         >
-          View company setup <ArrowRight size={14} />
+          View Feature & Options <ArrowRight size={14} />
         </Link>
       )}
       {!compact && steps.length > 3 && (
@@ -729,7 +725,7 @@ export function SettingsArea() {
   return (
     <main className="space-y-6">
       <PageHeader
-        title="Company Configuration"
+        title="Feature & Options"
         icon="settings"
         subtitle="Configure your company, workforce policies, access and payroll rules."
       />
@@ -778,11 +774,7 @@ export function InboxTasks({ summary = false }: { summary?: boolean } = {}) {
           </Link>
         )}
       </div>
-      {tasks.isPending && (
-        <p role="status" className="text-sm text-muted">
-          Loading review items…
-        </p>
-      )}
+      {tasks.isPending && <Loader label="Loading review items" />}
       {tasks.isError && (
         <p role="alert" className="text-sm text-destructive">
           Unable to load review items.{' '}
@@ -793,10 +785,7 @@ export function InboxTasks({ summary = false }: { summary?: boolean } = {}) {
       )}
       {tasks.data?.length === 0 && (
         <div className="workspace-empty">
-          <CheckCircle2
-            size={28}
-            className="text-emerald-600 dark:text-emerald-400"
-          />
+          <CheckCircle2 size={28} className="text-emerald-600" />
           <p className="font-medium text-foreground">No pending reviews</p>
           <p>No pending review items found for your access.</p>
         </div>

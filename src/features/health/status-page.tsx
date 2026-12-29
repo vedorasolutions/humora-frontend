@@ -1,4 +1,6 @@
 'use client';
+
+import { Loader } from '@/components/ui/loader';
 import { PageHeader } from '@/components/ui/workspace';
 
 import { useQuery } from '@tanstack/react-query';
@@ -6,7 +8,6 @@ import { Activity, CircleAlert, RotateCw, Server } from 'lucide-react';
 import { ApiError } from '@/lib/api-client';
 import { getLiveness, getReadiness } from '@/lib/health-api';
 import { Button } from '@/components/ui/button';
-import { ThemeToggle } from '@/providers/theme-provider';
 
 const queryKeys = {
   live: ['health', 'live'] as const,
@@ -38,13 +39,15 @@ function StatusIndicator({
         <span className="font-medium text-foreground">{label}</span>
       </div>
       <span className="text-right text-sm text-muted">
-        {status === 'loading'
-          ? 'Checking…'
-          : status === 'connected'
-            ? 'Connected'
-            : status === 'disabled'
-              ? 'Disabled'
-              : (detail ?? 'Unavailable')}
+        {status === 'loading' ? (
+          <Loader label="Checking service status" inline />
+        ) : status === 'connected' ? (
+          'Connected'
+        ) : status === 'disabled' ? (
+          'Disabled'
+        ) : (
+          (detail ?? 'Unavailable')
+        )}
       </span>
     </div>
   );
@@ -82,7 +85,6 @@ export function StatusPage() {
           </p>
           <h1 className="brand-wordmark mt-1 text-xl">HUMORA HRMS</h1>
         </div>
-        <ThemeToggle className="ml-auto shrink-0" />
       </header>
 
       <section className="workspace-form !rounded-2xl !p-6 sm:!p-8">
@@ -151,7 +153,7 @@ export function StatusPage() {
           readyUnavailable ||
           readiness?.status === 'unavailable') && (
           <div
-            className="mt-5 flex items-start gap-2 text-sm text-rose-700 dark:text-rose-300"
+            className="mt-5 flex items-start gap-2 text-sm text-rose-700"
             role="status"
           >
             <CircleAlert

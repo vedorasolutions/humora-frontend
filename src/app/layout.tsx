@@ -18,7 +18,8 @@ export default function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: "try { document.documentElement.dataset.theme = localStorage.getItem('humora-theme') === 'light' ? 'light' : 'dark'; } catch {}",
+            __html:
+              "try { document.documentElement.dataset.theme = localStorage.getItem('humora-theme') === 'dark' ? 'dark' : 'light'; } catch {}",
           }}
         />
       </head>
