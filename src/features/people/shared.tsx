@@ -72,6 +72,7 @@ export type Item = {
   code?: string;
   departmentId?: string;
   bankId?: string;
+  parentId?: string;
 };
 export type Person = {
   id: string;
@@ -85,6 +86,8 @@ export type Row = Person & {
   branch: Item;
   department?: Item;
   designation?: Item;
+  telephoneNumbers?: string[];
+  country?: Item;
   employmentType?: Item;
   manager?: Person;
   joiningDate: string;
@@ -95,6 +98,9 @@ export type Detail = Person & {
   photo?: boolean;
   category?: Item;
   qualification?: Item;
+  country?: Item;
+  state?: Item;
+  city?: Item;
   bankBranch?: Item;
   bankBranchId?: string;
   departmentHead?: Person;
@@ -153,6 +159,7 @@ export const masterGroups = [
     'branchId',
     'departmentId',
     'designationId',
+    'telephoneNumbers',
     'gradeId',
     'employmentTypeId',
     'shiftId',
@@ -182,12 +189,21 @@ export const masterGroups = [
     'previousEmployer',
     'totalExperience',
   ],
+  [
+    'countryId',
+    'stateId',
+    'cityId',
+    'postalCode',
+    'currentAddress',
+    'permanentAddress',
+  ],
 ];
 export const masterSections = [
   'Personal information',
   'Employment information',
   'Bank details',
   'Qualification and experience',
+  'Address details',
   'Review and submit',
 ];
 
@@ -232,6 +248,11 @@ const labels: Fields = {
   emergencyName2: 'Second emergency contact',
   code: 'Employee code',
   mobile: 'Mobile number',
+  telephoneNumbers: 'Telephone number',
+  countryId: 'Country',
+  stateId: 'State / province',
+  cityId: 'City',
+  postalCode: 'PIN / postal code',
   accountHolder: 'Account holder name',
 };
 export const label = (k: string) =>
@@ -252,6 +273,7 @@ export function initial(row?: Detail) {
     const v: unknown = Reflect.get(row, k);
     if (typeof v === 'string') out[k] = dates.includes(k) ? v.slice(0, 10) : v;
   }
+  if (out.mobile) out.mobile = out.mobile.replace(/^\+91(?=[0-9]{10}$)/, '');
   if (row.headsDepartmentId) out.head = 'yes';
   if (row.portalEmail && !out.officialEmail)
     out.officialEmail = row.portalEmail;

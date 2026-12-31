@@ -139,6 +139,8 @@ function Directory({
         r.code,
         full(r),
         r.designation?.name,
+        r.telephoneNumbers?.join(' '),
+        r.country?.name,
         full(r.manager),
         r.employmentType?.name,
       ].join(' '),
@@ -283,7 +285,7 @@ function Directory({
           </div>
         ) : (
           <div className="workspace-table overflow-x-auto">
-            <table className="w-full min-w-[980px] text-left text-sm">
+            <table className="w-full min-w-[1160px] text-left text-sm">
               <thead className="text-xs text-muted">
                 <tr>
                   {[
@@ -291,6 +293,8 @@ function Directory({
                     'Branch',
                     'Department',
                     'Designation',
+                    'Telephone',
+                    'Country',
                     'Employment type',
                     'Manager',
                     'Joined',
@@ -322,6 +326,8 @@ function Directory({
                       r.branch.name,
                       r.department?.name,
                       r.designation?.name,
+                      r.telephoneNumbers?.join(', '),
+                      r.country?.name,
                       r.employmentType?.name,
                       full(r.manager),
                       r.joiningDate.slice(0, 10),
@@ -394,6 +400,8 @@ function EmployeeCard({
     save.mutate({ path: path + '/status', body: { status } });
   }
   const details = [
+    ['Telephone', row.telephoneNumbers?.join(', ')],
+    ['Country', row.country?.name],
     ['Branch', row.branch.name],
     ['Department', row.department?.name],
     ['Employment type', row.employmentType?.name],
@@ -424,7 +432,11 @@ function EmployeeCard({
           {canEdit || canChangeStatus ? (
             <span className="size-8 shrink-0" aria-hidden />
           ) : (
-            <ArrowUpRight size={17} className="shrink-0 text-accent" aria-hidden />
+            <ArrowUpRight
+              size={17}
+              className="shrink-0 text-accent"
+              aria-hidden
+            />
           )}
         </div>
         <div>
@@ -473,21 +485,37 @@ function EmployeeCard({
                     >
                       Edit
                     </Link>
-                    <button type="button" className="text-rose-600" onClick={() => {
-                      setMenuOpen(false);
-                      save.reset();
-                      setConfirmDelete(true);
-                    }}>
+                    <button
+                      type="button"
+                      className="text-rose-600"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        save.reset();
+                        setConfirmDelete(true);
+                      }}
+                    >
                       Delete
                     </button>
                   </>
                 )}
                 {canChangeStatus && (
                   <>
-                    <button type="button" disabled={!['Upcoming', 'Inactive', 'Notice Period'].includes(row.status)} onClick={() => changeStatus('Active')}>
+                    <button
+                      type="button"
+                      disabled={
+                        !['Upcoming', 'Inactive', 'Notice Period'].includes(
+                          row.status,
+                        )
+                      }
+                      onClick={() => changeStatus('Active')}
+                    >
                       Active
                     </button>
-                    <button type="button" disabled={!['Upcoming', 'Active'].includes(row.status)} onClick={() => changeStatus('Inactive')}>
+                    <button
+                      type="button"
+                      disabled={!['Upcoming', 'Active'].includes(row.status)}
+                      onClick={() => changeStatus('Inactive')}
+                    >
                       Inactive
                     </button>
                   </>
@@ -502,15 +530,20 @@ function EmployeeCard({
           title="Do you want to delete?"
           pending={save.isPending}
           error={save.error}
-          cancelLabel="No"
-          saveLabel="Yes"
+          cancelLabel="Cancel"
+          saveLabel="Delete"
+          destructive
           onClose={() => setConfirmDelete(false)}
-          onSave={() => save.mutate(
-            { path, method: 'DELETE', body: {} },
-            { onSuccess: () => setConfirmDelete(false) },
-          )}
+          onSave={() =>
+            save.mutate(
+              { path, method: 'DELETE', body: {} },
+              { onSuccess: () => setConfirmDelete(false) },
+            )
+          }
         >
-          <p className="col-span-full">{full(row)} · {row.code}</p>
+          <p className="col-span-full">
+            {full(row)} · {row.code}
+          </p>
         </Editor>
       )}
       <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3 text-sm">
@@ -567,6 +600,10 @@ function Profile({
     branchId: row.branch.name,
     departmentId: row.department?.name,
     designationId: row.designation?.name,
+    telephoneNumbers: row.telephoneNumbers?.join(', '),
+    countryId: d.country?.name ?? row.country?.name,
+    stateId: d.state?.name,
+    cityId: d.city?.name,
     employmentTypeId: row.employmentType?.name,
     managerId: d.hiddenManager ? 'Outside branch scope' : full(row.manager),
     gradeId: d.grade?.name,
@@ -618,7 +655,7 @@ function Profile({
   };
   const tabs = [
     'Overview',
-    ...masterSections.slice(0, 4),
+    ...masterSections.slice(0, masterGroups.length),
     'Documents',
     'Employment history',
     ...(can('salary.read') || can('attendance.read') || can('leave.manage')

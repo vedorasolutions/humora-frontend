@@ -8,6 +8,7 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         default: 'neon-button',
+        destructive: 'bg-red-600 text-white hover:bg-red-700 focus-visible:ring-red-600',
         outline:
           'border border-border bg-transparent text-foreground hover:border-accent/60 hover:bg-surface-raised',
       },

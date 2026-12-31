@@ -9,6 +9,8 @@ import {
   Eye,
   EyeOff,
   Plus,
+  X,
+  MapPin,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/workspace';
@@ -44,6 +46,7 @@ const employeeReferenceKinds: Record<string, ReferenceKind | undefined> = {
   gradeId: 'grades',
   shiftId: 'shifts',
   bankId: 'banks',
+  countryId: 'countries',
 };
 export function Entries({
   name,
@@ -108,6 +111,85 @@ export function Entries({
     </section>
   );
 }
+function telephoneRows(value?: string): string[] {
+  return value ? (JSON.parse(value) as string[]) : [];
+}
+
+function TelephoneFields({
+  label: fieldLabel,
+  value,
+  required,
+  onChange,
+}: {
+  label: string;
+  value?: string;
+  required: boolean;
+  onChange: (value: string) => void;
+}) {
+  const numbers = telephoneRows(value);
+  const rows = numbers.length ? numbers : [''];
+  return (
+    <div className="min-w-0 space-y-1">
+      <label htmlFor="employee-telephone-0">
+        {fieldLabel}
+        {required ? ' *' : ''}
+      </label>
+      {rows.map((number, index) => (
+        <div key={index} className="flex items-center gap-2">
+          <input
+            id={'employee-telephone-' + index}
+            aria-label={fieldLabel + ' ' + (index + 1)}
+            className="field min-w-0 flex-1"
+            type="tel"
+            inputMode="tel"
+            pattern="\+?[0-9]{7,15}"
+            title="Enter 7–15 digits, with an optional leading +"
+            placeholder="Area code and number"
+            value={number}
+            required={required && index === 0}
+            onChange={(event) =>
+              onChange(
+                JSON.stringify(
+                  rows.map((old, i) =>
+                    index === i ? event.target.value : old,
+                  ),
+                ),
+              )
+            }
+          />
+          {index === 0 ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="shrink-0"
+              title="Add telephone number"
+              aria-label="Add telephone number"
+              onClick={() => onChange(JSON.stringify([...rows, '']))}
+            >
+              <Plus size={18} />
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="shrink-0"
+              aria-label={'Remove telephone number ' + (index + 1)}
+              onClick={() =>
+                onChange(JSON.stringify(rows.filter((_, i) => i !== index)))
+              }
+            >
+              <X size={17} />
+            </Button>
+          )}
+        </div>
+      ))}
+      <p className="text-xs text-muted">7–15 digits, optional leading +.</p>
+    </div>
+  );
+}
+
 export function Onboarding({ row }: { row?: Detail }) {
   const base = usePathname();
   const router = useRouter(),
@@ -189,6 +271,10 @@ export function Onboarding({ row }: { row?: Detail }) {
       ...old,
       [key]: v,
       ...(key === 'departmentId' && v !== old.departmentId ? { head: '' } : {}),
+      ...(key === 'countryId' && v !== old.countryId
+        ? { stateId: '', cityId: '' }
+        : {}),
+      ...(key === 'stateId' && v !== old.stateId ? { cityId: '' } : {}),
       ...(key === 'academicScoreType' ? { academicScore: '' } : {}),
       ...(key === 'bankId' && v !== old.bankId
         ? { bankBranchId: 'none', ifsc: '' }
@@ -229,6 +315,8 @@ export function Onboarding({ row }: { row?: Detail }) {
   }
   function display(k: string): string {
     switch (k) {
+      case 'telephoneNumbers':
+        return telephoneRows(data.telephoneNumbers).join(', ') || '—';
       case 'officialEmail':
         return row?.portalEmail ?? data.officialEmail ?? '—';
       case 'code':
@@ -305,6 +393,31 @@ export function Onboarding({ row }: { row?: Detail }) {
   }
   function field(k: string) {
     const definition = employeeField(k, settings);
+    if (k === 'telephoneNumbers')
+      return (
+        <TelephoneFields
+          key={k}
+          label={definition.label}
+          value={data[k]}
+          required={definition.required}
+          onChange={(value) => update(k, value)}
+        />
+      );
+    if (['currentAddress', 'permanentAddress'].includes(k))
+      return (
+        <label key={k} className="sm:col-span-2">
+          {definition.label}
+          {definition.required ? ' *' : ''}
+          <textarea
+            className="field mt-1 block w-full"
+            rows={3}
+            maxLength={500}
+            required={definition.required}
+            value={data[k] || ''}
+            onChange={(event) => update(k, event.target.value)}
+          />
+        </label>
+      );
     if (k === 'photo')
       return (
         <label key={k}>
@@ -495,7 +608,10 @@ export function Onboarding({ row }: { row?: Detail }) {
       definition.required ||
       (formalQualification && ['institution', 'passingYear'].includes(k));
     const items = options[k]?.filter(
-      (item) => k !== 'managerId' || item.id !== row?.id,
+      (item) =>
+        (k !== 'managerId' || item.id !== row?.id) &&
+        (k !== 'stateId' || item.parentId === data.countryId) &&
+        (k !== 'cityId' || item.parentId === data.stateId),
     );
     const current =
       k === 'officialEmail' && row?.portalEmail
@@ -507,14 +623,16 @@ export function Onboarding({ row }: { row?: Detail }) {
       required: required && !(row?.hiddenManager && k === 'managerId'),
       disabled:
         !!(row?.hiddenManager && k === 'managerId') ||
-        (k === 'officialEmail' && !!row?.portalEmail),
+        (k === 'officialEmail' && !!row?.portalEmail) ||
+        (k === 'stateId' && !data.countryId) ||
+        (k === 'cityId' && !data.stateId),
       onChange: (e: { target: { value: string } }) => update(k, e.target.value),
     };
     const masterKind = employeeReferenceKinds[k];
     const canAddMaster =
       !!items &&
       !!masterKind &&
-      (required || k === 'shiftId' || k === 'bankId') &&
+      (required || k === 'shiftId' || k === 'bankId' || k === 'countryId') &&
       can(
         masterKind === 'branches' ? 'branches.manage' : 'organization.manage',
       );
@@ -548,7 +666,13 @@ export function Onboarding({ row }: { row?: Detail }) {
                       ? row?.category?.name
                       : k === 'qualificationId'
                         ? row?.qualification?.name
-                        : undefined) ?? 'Existing selection'}
+                        : k === 'countryId'
+                          ? row?.country?.name
+                          : k === 'stateId'
+                            ? row?.state?.name
+                            : k === 'cityId'
+                              ? row?.city?.name
+                              : undefined) ?? 'Existing selection'}
                   </option>
                 )}
                 {items.map((item) => (
@@ -567,7 +691,9 @@ export function Onboarding({ row }: { row?: Detail }) {
                       ? 11
                       : k === 'accountNumber'
                         ? 34
-                        : 500
+                        : k === 'postalCode'
+                          ? 20
+                          : 500
                 }
                 type={type}
                 min={
@@ -587,17 +713,29 @@ export function Onboarding({ row }: { row?: Detail }) {
                       : undefined
                 }
                 step={number ? 1 : undefined}
-                inputMode={k === 'accountNumber' ? 'numeric' : undefined}
+                inputMode={
+                  k === 'accountNumber' || k === 'mobile'
+                    ? 'numeric'
+                    : undefined
+                }
                 pattern={
                   k === 'ifsc'
                     ? '[A-Za-z]{4}0[A-Za-z0-9]{6}'
                     : k === 'accountNumber'
                       ? '[0-9]+'
-                      : undefined
+                      : k === 'mobile'
+                        ? '[0-9]{10}'
+                        : undefined
+                }
+                title={
+                  k === 'mobile'
+                    ? 'Enter exactly 10 digits without country code'
+                    : undefined
                 }
                 autoComplete="off"
                 placeholder={
-                  row?.masked?.[k] || (k === 'mobile' ? '+91 XXXXXXXXXX' : '')
+                  row?.masked?.[k] ||
+                  (k === 'mobile' ? '10-digit mobile number' : '')
                 }
               />
             )}
@@ -615,6 +753,11 @@ export function Onboarding({ row }: { row?: Detail }) {
             </Button>
           )}
         </div>
+        {k === 'mobile' && (
+          <p className="mt-1 text-xs text-muted">
+            Enter exactly 10 digits without country code.
+          </p>
+        )}
         {definition.requirement && (
           <p className="mt-1 text-xs text-muted">{definition.requirement}</p>
         )}
@@ -624,6 +767,12 @@ export function Onboarding({ row }: { row?: Detail }) {
   function submit() {
     const form = new FormData();
     const payload: Fields = { ...data, setupComplete: 'yes' };
+    if (payload.telephoneNumbers)
+      payload.telephoneNumbers = JSON.stringify(
+        telephoneRows(payload.telephoneNumbers).filter(
+          (number) => number !== '',
+        ),
+      );
     if (payload.academicScoreType === 'Not applicable') {
       delete payload.academicScore;
       delete payload.academicScoreScale;
@@ -687,6 +836,7 @@ export function Onboarding({ row }: { row?: Detail }) {
                 BriefcaseBusiness,
                 Wallet,
                 GraduationCap,
+                MapPin,
               ][i];
               const fields = keys(i);
               if (!fields.length) return null;

@@ -184,12 +184,20 @@ export function navigation(permissions: string[], hasReports = false) {
         has('payroll.read') ||
         has('documents.configure'),
     },
+    {
+      href: '/app/graphical-analytics',
+      title: 'Graphical Analytics',
+      icon: ChartColumn,
+      visible: overview,
+      description: 'Graphical workforce analytics will be available here.',
+    },
     { href: '/admin', title: 'Administration', icon: Settings, visible: admin },
   ].filter((item) => item.visible);
 }
 
 export const functionalGroups = [
   { href: '/app', children: [] },
+  { href: '/app/graphical-analytics', children: [] },
   { href: '/app/masters', children: [] },
   { href: '/app/sub-master', children: [] },
   { href: '/app/self-service', children: [] },

@@ -89,6 +89,7 @@ export function Editor({
   hideSave = false,
   cancelLabel = 'Cancel',
   saveLabel = 'Save',
+  destructive = false,
   onClose,
   onSave,
   children,
@@ -100,6 +101,7 @@ export function Editor({
   hideSave?: boolean;
   cancelLabel?: string;
   saveLabel?: string;
+  destructive?: boolean;
   onClose: () => void;
   onSave: (form: FormData) => void;
   children: ReactNode;
@@ -151,8 +153,12 @@ export function Editor({
             {readOnly || hideSave ? 'Close' : cancelLabel}
           </Button>
           {!readOnly && !hideSave && (
-            <Button disabled={pending} type="submit">
-              {pending ? 'Saving…' : saveLabel}
+            <Button
+              disabled={pending}
+              type="submit"
+              variant={destructive ? 'destructive' : 'default'}
+            >
+              {pending ? (destructive ? 'Deleting…' : 'Saving…') : saveLabel}
             </Button>
           )}
         </div>

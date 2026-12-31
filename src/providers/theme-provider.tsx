@@ -2,25 +2,32 @@
 
 import { useSyncExternalStore } from 'react';
 import { Toaster } from 'sonner';
-import { Moon, Sun } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import {
+  themeSettings,
+  type ThemeSetting,
+  type ThemeValue,
+} from './theme-settings';
 
-const themeKey = 'humora-theme';
 const themeEvent = 'humora-theme-change';
 
-type Theme = 'light' | 'dark';
-
-function getTheme(): Theme {
-  return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+function validate<K extends ThemeSetting>(
+  name: K,
+  value: string | null | undefined,
+) {
+  const setting = themeSettings[name];
+  return (
+    setting.values.some((option) => option === value) ? value : setting.fallback
+  ) as ThemeValue<K>;
 }
 
 function subscribe(callback: () => void) {
   function sync(event: StorageEvent) {
-    if (event.key === themeKey || event.key === null) {
-      document.documentElement.dataset.theme =
-        event.newValue === 'dark' ? 'dark' : 'light';
-      callback();
+    for (const name of Object.keys(themeSettings) as ThemeSetting[]) {
+      if (event.key === themeSettings[name].key || event.key === null) {
+        document.documentElement.dataset[name] = validate(name, event.newValue);
+      }
     }
+    callback();
   }
   window.addEventListener(themeEvent, callback);
   window.addEventListener('storage', sync);
@@ -30,40 +37,35 @@ function subscribe(callback: () => void) {
   };
 }
 
-function useTheme() {
-  return useSyncExternalStore(subscribe, getTheme, () => 'light' as const);
-}
-
-export function ThemeToggle({ className }: { className?: string }) {
-  const theme = useTheme();
-  const next = theme === 'light' ? 'dark' : 'light';
-  const label = `Switch to ${next} mode`;
-
-  function toggle() {
-    document.documentElement.dataset.theme = next;
-    try {
-      localStorage.setItem(themeKey, next);
-    } catch {
-      // The current page can still switch themes if storage is unavailable.
-    }
-    window.dispatchEvent(new Event(themeEvent));
-  }
-
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      size="icon"
-      className={className}
-      onClick={toggle}
-      aria-label={label}
-      title={label}
-    >
-      {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
-    </Button>
+export function useThemeSetting<K extends ThemeSetting>(
+  name: K,
+): ThemeValue<K> {
+  return useSyncExternalStore(
+    subscribe,
+    () => validate(name, document.documentElement.dataset[name]),
+    () => validate(name, themeSettings[name].fallback),
   );
 }
 
+export function setThemeSetting<K extends ThemeSetting>(
+  name: K,
+  value: ThemeValue<K>,
+) {
+  document.documentElement.dataset[name] = value;
+  try {
+    localStorage.setItem(themeSettings[name].key, value);
+  } catch {
+    // Preferences still apply in the current tab if storage is unavailable.
+  }
+  window.dispatchEvent(new Event(themeEvent));
+}
+
+export function resetThemeSettings() {
+  for (const name of Object.keys(themeSettings) as ThemeSetting[]) {
+    setThemeSetting(name, themeSettings[name].fallback);
+  }
+}
+
 export function ThemedToaster() {
-  return <Toaster theme={useTheme()} position="bottom-right" />;
+  return <Toaster theme={useThemeSetting('theme')} position="bottom-right" />;
 }

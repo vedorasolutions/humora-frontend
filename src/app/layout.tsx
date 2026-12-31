@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { QueryProvider } from '@/providers/query-provider';
 import { ThemedToaster } from '@/providers/theme-provider';
+import { themeInitializationScript } from '@/providers/theme-settings';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -18,8 +19,7 @@ export default function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html:
-              "try { document.documentElement.dataset.theme = localStorage.getItem('humora-theme') === 'dark' ? 'dark' : 'light'; } catch {}",
+            __html: themeInitializationScript,
           }}
         />
       </head>

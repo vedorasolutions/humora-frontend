@@ -19,11 +19,11 @@ import {
   Sparkle,
   CircleHelp,
   Bell,
-  Home,
   CircleUserRound,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { ThemeToggle } from '@/providers/theme-provider';
+import { useThemeSetting } from '@/providers/theme-provider';
+import { ThemeCustomizer } from './theme-customizer';
 import { Button } from '@/components/ui/button';
 import { getSession, signOut } from '@/lib/auth-api';
 import { selected, exitCompany } from '@/lib/company';
@@ -35,19 +35,13 @@ import {
   functionalNavigation,
 } from './navigation';
 import {
-  PeriodPicker,
   currentMonth,
   WorkspacePeriodContext,
   WorkspacePeriodControlsContext,
-  FinancialYearPicker,
   fiscalYear,
   periodRange,
 } from './month';
 import { SidebarNavigation } from './sidebar-navigation';
-import {
-  availableSubMasters,
-  selectedSubMaster,
-} from '../organization/sub-master-sections';
 
 export function useLogout() {
   const router = useRouter();
@@ -66,6 +60,7 @@ export function useLogout() {
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [sidebarHidden, setSidebarHidden] = useState(false);
+  const sidebarCompact = useThemeSetting('sidebarLayout') === 'icons';
   const [period, setPeriod] = useState(currentMonth);
   const year = fiscalYear(periodRange(period).from);
   const changeFinancialYear = (next: number) => {
@@ -112,11 +107,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
     : context.data && !context.isError
       ? functionalNavigation(context.data.permissions, hasReports)
       : [];
-  const activeGroup = platform
-    ? undefined
-    : functionalNavigation(context.data?.permissions ?? [], hasReports).find(
-        (item) => item.href === path || item.children.includes(path),
-      );
   const current = items.find((item) => item.href === path);
   const results = items.filter((i) =>
     i.title.toLowerCase().includes(search.trim().toLowerCase()),
@@ -142,24 +132,26 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </div>
     );
   }
-  function sidebar() {
+  function sidebar(compact = false) {
     return (
       <>
         {platform ? (
           <nav
             aria-label="Workspace"
-            className="flex-1 space-y-1 overflow-y-auto px-3 py-4"
+            className="flex-1 min-h-0 space-y-0.5 overflow-y-auto px-2.5 py-2"
           >
             {sidebarItems.map(({ title, href, icon: Icon }) => (
               <Link
                 key={href}
                 href={href}
                 title={title}
+                aria-label={title}
                 aria-current={path === href ? 'page' : undefined}
-                className="nav-link"
+                className={'nav-link ' + (compact ? 'justify-center' : '')}
                 onClick={() => drawer.current?.close()}
               >
-                <Icon size={18} /> {title}
+                <Icon size={18} className="shrink-0" />
+                {!compact && <span className="min-w-0 truncate">{title}</span>}
               </Link>
             ))}
           </nav>
@@ -168,42 +160,56 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <SidebarNavigation
               permissions={context.data?.permissions ?? []}
               hasReports={hasReports}
-              compact={false}
+              compact={compact}
               onNavigate={() => drawer.current?.close()}
             />
           </Suspense>
         )}
         {selected && (
-          <div className="mt-auto shrink-0 space-y-2 p-3">
-            <div className="rounded-lg bg-accent/10 px-3 py-2">
-              <p className="text-xs font-semibold text-accent">
-                Super Admin Mode
-              </p>
-              <p className="truncate text-sm font-medium" title={company}>
-                {company}
-              </p>
-              {context.data?.companyStatus &&
-                context.data.companyStatus !== 'ACTIVE' && (
-                  <p className="text-xs text-muted">
-                    {context.data.companyStatus} · Admin access only
-                  </p>
-                )}
-            </div>
+          <div className="mt-auto shrink-0 space-y-1 p-2.5">
+            {compact ? (
+              <div
+                className="grid place-items-center rounded-lg bg-accent/10 py-2 text-accent"
+                title={company}
+                aria-label={company}
+              >
+                <Building2 size={17} />
+              </div>
+            ) : (
+              <div className="rounded-lg bg-accent/10 px-3 py-2">
+                <p className="text-xs font-semibold text-accent">
+                  Super Admin Mode
+                </p>
+                <p className="truncate text-sm font-medium" title={company}>
+                  {company}
+                </p>
+                {context.data?.companyStatus &&
+                  context.data.companyStatus !== 'ACTIVE' && (
+                    <p className="text-xs text-muted">
+                      {context.data.companyStatus} · Admin access only
+                    </p>
+                  )}
+              </div>
+            )}
             <button
               type="button"
-              className="nav-link w-full"
+              className={'nav-link w-full ' + (compact ? 'justify-center' : '')}
+              title="Switch company"
+              aria-label="Switch company"
               onClick={() => exitCompany('/platform/companies')}
             >
               <Building2 size={17} className="shrink-0" />
-              Switch Company
+              {!compact && 'Switch Company'}
             </button>
             <button
               type="button"
-              className="nav-link w-full"
+              className={'nav-link w-full ' + (compact ? 'justify-center' : '')}
+              title="Exit company"
+              aria-label="Exit company"
               onClick={() => exitCompany()}
             >
               <LogOut size={17} className="shrink-0" />
-              Exit Company
+              {!compact && 'Exit Company'}
             </button>
           </div>
         )}
@@ -211,12 +217,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
     );
   }
   return (
-    <div className="workspace-shell flex h-dvh flex-col [--workspace-sidebar-width:clamp(12.5rem,17vw,17rem)]">
+    <div className="workspace-shell flex h-dvh flex-col">
       <header className="workspace-header relative z-30 flex min-h-16 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 min-[960px]:pl-0 sm:pr-7">
         <div
           className={
             'flex min-w-0 shrink-0 items-center gap-2 min-[960px]:px-3 ' +
-            (sidebarHidden
+            (sidebarHidden || sidebarCompact
               ? ''
               : 'min-[960px]:w-[var(--workspace-sidebar-width)] min-[960px]:justify-between')
           }
@@ -368,27 +374,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 your profile in the header to sign out.
               </p>
             </details>
-            <PeriodPicker period={period} onChange={setPeriod} />
           </>
         ) : (
           <>
-            <div className="min-w-0 flex-1">
-              <Suspense
-                fallback={<span className="text-sm">{current?.title}</span>}
-              >
-                <WorkspaceBreadcrumb
-                  permissions={context.data?.permissions ?? []}
-                  title={current?.title ?? 'Dashboard'}
-                  group={
-                    activeGroup?.href === path ? undefined : activeGroup?.title
-                  }
-                />
-              </Suspense>
-            </div>
-            <FinancialYearPicker year={year} onChange={changeFinancialYear} />
-            {path !== '/app' && (
-              <PeriodPicker period={period} onChange={setPeriod} />
-            )}
+            <div className="flex-1" aria-hidden />
             <Link
               href="/app/approvals"
               title="Pending approvals"
@@ -399,7 +388,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </Link>
           </>
         )}
-        <ThemeToggle />
+        <ThemeCustomizer onSidebarChange={() => setSidebarHidden(false)} />
         <details
           className="relative"
           onBlur={closeMenu}
@@ -463,12 +452,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
             (sidebarHidden ? '' : 'min-[960px]:flex')
           }
         >
-          {sidebar()}
+          {sidebar(sidebarCompact)}
         </aside>
         <dialog
           aria-label="Navigation"
           ref={drawer}
-          className="workspace-sidebar m-0 h-dvh max-h-none w-72 flex-col backdrop:bg-black/40 open:flex"
+          className="workspace-sidebar m-0 h-dvh max-h-none w-60 flex-col backdrop:bg-black/40 open:flex"
         >
           <div className="flex shrink-0 items-center justify-between gap-2 px-4 py-4">
             {brand()}
@@ -543,53 +532,4 @@ function WorkspaceScrollReset({
     content.current?.scrollTo({ top: 0, left: 0 });
   }, [content, path, query]);
   return null;
-}
-
-function WorkspaceBreadcrumb({
-  permissions,
-  title,
-  group,
-}: {
-  permissions: string[];
-  title: string;
-  group?: string;
-}) {
-  const path = usePathname();
-  const section = useSearchParams().get('section');
-  const options = availableSubMasters((permission) =>
-    permissions.includes('tenant.' + permission),
-  );
-  const active = selectedSubMaster(options, section);
-  const pageTitle =
-    path === '/app/sub-master'
-      ? (active?.title ?? 'Sub Master')
-      : path === '/app/salary-setup' && section === 'structures'
-        ? 'Salary Structure'
-        : path === '/app/attendance' && section === 'policies'
-          ? 'Attendance Master'
-          : title;
-  return (
-    <nav
-      className="flex min-w-0 items-center gap-2 text-sm text-muted"
-      aria-label="Breadcrumb"
-    >
-      <Link href="/app" className="flex shrink-0 items-center gap-2 hover:text-accent">
-        <Home size={17} className="shrink-0" />
-        <span className="hidden sm:inline">Home</span>
-      </Link>
-      <span>/</span>
-      {group && group !== pageTitle && (
-        <>
-          <span className="hidden min-w-0 truncate lg:inline">{group}</span>
-          <span className="hidden lg:inline">/</span>
-        </>
-      )}
-      <span
-        aria-current="page"
-        className="truncate font-medium text-foreground"
-      >
-        {pageTitle}
-      </span>
-    </nav>
-  );
 }

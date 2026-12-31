@@ -5,11 +5,14 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import {
   Building2,
+  ChartColumn,
   ChevronDown,
   CircleCheck,
+  CalendarDays,
   Database,
   Home,
   Landmark,
+  MapPin,
   Layers,
   ListChecks,
   Search,
@@ -36,6 +39,7 @@ type NavigationLink = {
 
 const referenceIcons: Record<string, LucideIcon> = {
   branches: Building2,
+  address: MapPin,
   departments: Layers,
   designations: BriefcaseBusiness,
   grades: Layers,
@@ -74,9 +78,7 @@ export function SidebarNavigation({
   const routes = navigation(permissions, hasReports);
   const can = (permission: string) =>
     permissions.includes('tenant.' + permission);
-  const sub = availableSubMasters(can).filter(
-    ({ kind }) => !['countries', 'states', 'cities'].includes(kind),
-  );
+  const sub = availableSubMasters(can);
   const selected = selectedSubMaster(sub, section);
   const items: Record<keyof typeof expanded, NavigationLink[]> = {
     MAIN: [],
@@ -106,7 +108,68 @@ export function SidebarNavigation({
       path,
     ),
   );
+  add('MAIN', '/app/graphical-analytics', 'Graphical Analytics', ChartColumn);
   add('MASTERS', '/app/masters', 'Employee Master', Users);
+  if (can('attendance.manage')) {
+    add(
+      'MASTERS',
+      '/app/attendance',
+      'Attendance Rule Master',
+      Clock3,
+      '/app/attendance?section=rules',
+      path === '/app/attendance' && section === 'rules',
+    );
+    add(
+      'MASTERS',
+      '/app/attendance',
+      'Shift Group Master',
+      Clock3,
+      '/app/attendance?section=shift-groups',
+      path === '/app/attendance' && section === 'shift-groups',
+    );
+    add(
+      'MASTERS',
+      '/app/attendance',
+      'Attendance Policies',
+      CalendarDays,
+      '/app/attendance?section=policies',
+      path === '/app/attendance' && section === 'policies',
+    );
+    add(
+      'MASTERS',
+      '/app/attendance',
+      'Attendance Assignments',
+      Users,
+      '/app/attendance?section=assignments',
+      path === '/app/attendance' && section === 'assignments',
+    );
+  }
+  if (can('leave.manage')) {
+    add(
+      'MASTERS',
+      '/app/leave',
+      'Leave Types',
+      CalendarDays,
+      '/app/leave?tab=Leave%20Types',
+      path === '/app/leave' && params.get('tab') === 'Leave Types',
+    );
+    add(
+      'MASTERS',
+      '/app/leave',
+      'Leave Policies',
+      ListChecks,
+      '/app/leave?tab=Leave%20Policies',
+      path === '/app/leave' && params.get('tab') === 'Leave Policies',
+    );
+    add(
+      'MASTERS',
+      '/app/leave',
+      'Leave Assignments',
+      Users,
+      '/app/leave?tab=Policy%20Assignments',
+      path === '/app/leave' && params.get('tab') === 'Policy Assignments',
+    );
+  }
   for (const item of sub) {
     items['SUB MASTERS'].push({
       href: '/app/sub-master?section=' + item.kind,
@@ -145,8 +208,8 @@ export function SidebarNavigation({
   return (
     <>
       {!compact && (
-        <div className="px-3 pt-3">
-          <label className="flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2">
+        <div className="px-2.5 pt-2.5">
+          <label className="flex items-center gap-2 rounded-lg border border-border bg-surface px-2.5 py-1.5">
             <Search size={16} className="text-muted" />
             <input
               className="min-w-0 flex-1 bg-transparent text-sm outline-none"
@@ -158,7 +221,10 @@ export function SidebarNavigation({
           </label>
         </div>
       )}
-      <nav aria-label="Workspace" className="flex-1 overflow-y-auto px-3 py-3">
+      <nav
+        aria-label="Workspace"
+        className="flex-1 min-h-0 overflow-y-auto px-2.5 py-2"
+      >
         {(Object.keys(items) as (keyof typeof expanded)[]).map((group) => {
           const links = items[group].filter(
             (item) => !term || item.title.toLowerCase().includes(term),
@@ -170,7 +236,7 @@ export function SidebarNavigation({
             expanded[group] ||
             links.some((item) => item.active);
           return (
-            <section key={group} className="pb-2 mb-2">
+            <section key={group} className="mb-1.5 pb-1">
               {!compact && (
                 <button
                   type="button"
@@ -178,7 +244,7 @@ export function SidebarNavigation({
                   onClick={() =>
                     setExpanded((old) => ({ ...old, [group]: !old[group] }))
                   }
-                  className="flex w-full items-center justify-between gap-2 px-2 py-1.5 text-[11px] font-semibold tracking-wide text-muted"
+                  className="flex w-full items-center justify-between gap-2 px-2 py-1 text-[11px] font-semibold tracking-wide text-muted"
                 >
                   {group}
                   <ChevronDown size={12} className={open ? 'rotate-180' : ''} />
@@ -197,11 +263,11 @@ export function SidebarNavigation({
                       setSearch('');
                     }}
                     className={
-                      'nav-link !gap-2.5 !px-2.5 !py-2 ' +
+                      'nav-link !gap-2 !px-2.5 !py-1.5 ' +
                       (compact ? 'justify-center' : '')
                     }
                   >
-                    <Icon size={17} className="shrink-0" />
+                    <Icon size={16} className="shrink-0" />
                     {!compact && (
                       <span className="min-w-0 truncate">{title}</span>
                     )}

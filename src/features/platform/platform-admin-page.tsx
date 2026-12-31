@@ -25,7 +25,8 @@ import { buttonVariants } from '@/components/ui/button';
 import {
   periodLabel,
   periodRange,
-  useWorkspacePeriod,
+  currentMonth,
+  PeriodPicker,
 } from '../workspace/month';
 import {
   companiesQuery,
@@ -61,7 +62,7 @@ export function PlatformAdminPage() {
   const health = useQuery(healthQuery);
   const [months, setMonths] = useState(6);
   const now = new Date();
-  const period = useWorkspacePeriod();
+  const [period, setPeriod] = useState(currentMonth);
   const { from, next } = periodRange(period);
   const rows = companies.data ?? [];
   const employeeCounts = new Map(
@@ -240,17 +241,20 @@ export function PlatformAdminPage() {
                       : 'New registrations in selected range'}
                   </p>
                 </div>
-                {period.kind === 'month' && (
-                  <select
-                    aria-label="Growth period"
-                    className="field"
-                    value={months}
-                    onChange={(event) => setMonths(Number(event.target.value))}
-                  >
-                    <option value={6}>Last 6 months</option>
-                    <option value={12}>Last 12 months</option>
-                  </select>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <PeriodPicker period={period} onChange={setPeriod} showRange />
+                  {period.kind === 'month' && (
+                    <select
+                      aria-label="Growth period"
+                      className="field"
+                      value={months}
+                      onChange={(event) => setMonths(Number(event.target.value))}
+                    >
+                      <option value={6}>Last 6 months</option>
+                      <option value={12}>Last 12 months</option>
+                    </select>
+                  )}
+                </div>
               </div>
               <div className="mt-5 flex items-center gap-2 text-sm text-accent">
                 <TrendingUp size={16} />

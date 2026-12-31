@@ -473,6 +473,12 @@ const setupActions: Action[] = [
     permission: 'branches.manage',
   },
   {
+    title: 'Employee and organization sub masters',
+    group: 'Company and organization',
+    description: 'Employee status, codes and organization reference lists.',
+    href: '/app/sub-master',
+  },
+  {
     title: 'Users and access',
     group: 'People and access',
     description: 'Manage invitations, roles and branch permissions.',
@@ -488,7 +494,8 @@ const setupActions: Action[] = [
   {
     title: 'Leave policies',
     group: 'Time and leave',
-    description: 'Configure leave entitlements and policy versions.',
+    description:
+      'Configure entitlements, application rules, approvals, carry-forward and encashment.',
     href: '/app/leave?tab=Leave%20Policies',
     permission: 'leave.manage',
   },
@@ -507,17 +514,33 @@ const setupActions: Action[] = [
     permission: 'leave.manage',
   },
   {
-    title: 'Leave approval rules',
+    title: 'Leave carry-forward and encashment',
     group: 'Time and leave',
-    description: 'Configure application and cancellation approval routes.',
-    href: '/app/approvals?tab=Workflow%20Configuration',
-    permission: 'leave.approve',
+    description:
+      'Set unused leave treatment, encashment caps and payout formulas.',
+    href: '/app/leave?tab=Leave%20Policies',
+    permission: 'leave.manage',
   },
   {
     title: 'Calculation rules',
     group: 'Payroll and compensation',
     description: 'Create, test and activate versioned formulas.',
     href: '/app/formulas',
+  },
+  {
+    title: 'Shift group master',
+    group: 'Time and leave',
+    description: 'Configure reusable branch shift groups and mappings.',
+    href: '/app/attendance?section=shift-groups',
+    permission: 'attendance.manage',
+  },
+  {
+    title: 'Attendance rule master',
+    group: 'Time and leave',
+    description:
+      'Configure attendance calculations, exceptions and flexible shift windows.',
+    href: '/app/attendance?section=rules',
+    permission: 'attendance.manage',
   },
   {
     title: 'Attendance policies',
@@ -532,12 +555,6 @@ const setupActions: Action[] = [
     description: 'Assign attendance policies and shifts.',
     href: '/app/attendance?section=assignments',
     permission: 'attendance.manage',
-  },
-  {
-    title: 'Attendance approval hierarchy',
-    group: 'Time and leave',
-    description: 'Configure monthly review stages.',
-    href: '/app/attendance?section=hierarchy',
   },
   {
     title: 'Salary components and structures',
@@ -583,10 +600,8 @@ export function SetupReadiness({
     'weekly-offs',
     'documents',
     'leave',
-    'leave-workflow',
     'formulas',
     'attendance',
-    'attendance-review',
     'salary',
     'payroll-workflow',
     'employees',

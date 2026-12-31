@@ -53,6 +53,9 @@ const lookup = new Set([
   'shiftId',
   'bankId',
   'bankBranchId',
+  'countryId',
+  'stateId',
+  'cityId',
   'departmentHead',
   'categoryId',
   'qualificationId',
@@ -86,7 +89,13 @@ const validations: Record<string, string> = {
   code: 'Unique within company · automatic · immutable',
   firstName: 'Unicode letters, spaces, hyphens and apostrophes',
   lastName: 'Same name validation as first name',
-  mobile: 'Country code and national phone number',
+  mobile: 'Exactly 10 digits without country code',
+  telephoneNumbers: 'Multiple numbers · 7–15 digits, optional leading +',
+  countryId: 'Active country from Address Master',
+  stateId: 'Active state or province belonging to the selected country',
+  cityId: 'Active city belonging to the selected state or province',
+  postalCode: 'Postal code · up to 20 characters',
+
   joiningDate: 'Valid date · future dates for upcoming employees',
   status: 'System lifecycle status',
   lastWorkingDate: 'On or after joining date',
@@ -125,7 +134,7 @@ export function fieldDefinition(key: string) {
         ? 'Date'
         : key === 'officialEmail'
           ? 'Email'
-          : key === 'mobile'
+          : ['mobile', 'telephoneNumbers'].includes(key)
             ? 'Phone'
             : key === 'photo'
               ? 'Image / file'

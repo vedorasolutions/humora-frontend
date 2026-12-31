@@ -146,11 +146,28 @@ function Personal({ employee: e }: { employee: Employee }) {
                 {k === 'mobile' ? ' *' : ''}
                 <input
                   name={k}
-                  defaultValue={e.profile[k]}
+                  defaultValue={
+                    k === 'mobile'
+                      ? e.profile[k]?.replace(/^\+91(?=[0-9]{10}$)/, '')
+                      : e.profile[k]
+                  }
                   className="field mt-1 block w-full"
                   maxLength={500}
                   required={k === 'mobile'}
-                  type={k === 'personalEmail' ? 'email' : 'text'}
+                  type={
+                    k === 'personalEmail'
+                      ? 'email'
+                      : k === 'mobile'
+                        ? 'tel'
+                        : 'text'
+                  }
+                  inputMode={k === 'mobile' ? 'numeric' : undefined}
+                  pattern={k === 'mobile' ? '[0-9]{10}' : undefined}
+                  title={
+                    k === 'mobile'
+                      ? 'Enter exactly 10 digits without country code'
+                      : undefined
+                  }
                 />
               </label>
             ))}

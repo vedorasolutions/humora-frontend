@@ -9,7 +9,7 @@ import { apiRequest } from '@/lib/api-client';
 import { selected } from '@/lib/company';
 import { Button } from '@/components/ui/button';
 import { useAccess } from '@/features/workspace/navigation';
-import { DailyVerification, ApprovalHierarchy, MonthlyReview } from './review';
+import { DailyVerification, MonthlyReview } from './review';
 
 type Employee = {
   id: string;
@@ -35,13 +35,77 @@ type Formula = {
   template: { name: string };
   rule: { parameters?: Record<string, string> };
 };
+const scopeLabels = {
+  branchIds: 'Branches',
+  categoryIds: 'Employee categories',
+  departmentIds: 'Departments',
+  designationIds: 'Designations',
+  gradeIds: 'Grades',
+} as const;
+type ScopeKey = keyof typeof scopeLabels;
+type PolicyScope = Record<ScopeKey, string[]>;
+const emptyScope: PolicyScope = {
+  branchIds: [],
+  categoryIds: [],
+  departmentIds: [],
+  designationIds: [],
+  gradeIds: [],
+};
+type WeeklyOffPattern = {
+  type: string;
+  days: number[];
+  weekNumbers?: number[];
+  anchor?: string;
+  cycleLength?: number;
+  cycleDays?: number[];
+};
+const defaultPattern: WeeklyOffPattern = { type: 'BRANCH', days: [] };
+type OvertimeLimits = {
+  minMinutes: number;
+  maxMinutes?: number;
+  allowHolidayAttendance: boolean;
+  allowWeeklyOffAttendance: boolean;
+  holidayOvertime: boolean;
+  weeklyOffOvertime: boolean;
+};
+type FlexibleStartWindow = { beforeMinutes: number; afterMinutes: number };
+const defaultOvertimeLimits: OvertimeLimits = {
+  minMinutes: 1,
+  allowHolidayAttendance: true,
+  allowWeeklyOffAttendance: true,
+  holidayOvertime: false,
+  weeklyOffOvertime: false,
+};
+type ExceptionRule = {
+  type: 'LATE' | 'EARLY';
+  markAfterMinutes: number;
+  period: string;
+  thresholds: { minMarks: number; maxMarks?: number; action: string }[];
+};
 type Policy = {
   id: string;
   code: string;
   name: string;
   version: number;
   effectiveFrom: string;
-  config: Record<string, number | string | boolean>;
+  policyNumber: string | null;
+  ruleId?: string | null;
+  shiftGroupId?: string | null;
+  approvalStatus: string;
+  createdBy: string;
+  approvalRoutes: { stages: { primary: string; fallback: string }[] }[];
+  config: Record<
+    string,
+    | number
+    | string
+    | boolean
+    | PolicyScope
+    | WeeklyOffPattern
+    | OvertimeLimits
+    | FlexibleStartWindow
+    | ExceptionRule[]
+    | undefined
+  >;
   formulas: Record<string, string>;
 };
 type Assignment = {
@@ -158,10 +222,38 @@ type Summary = {
   trace: Trace[];
   dailyRevisionIds: string[];
 };
+type ShiftGroup = {
+  id: string;
+  code: string;
+  name: string;
+  version: number;
+  effectiveFrom: string;
+  description: string;
+  active: boolean;
+  branchIds: string[];
+  defaultShiftId: string;
+  approvalStatus: string;
+  createdBy: string;
+  mappings: { shiftId: string }[];
+};
 type Library = {
   employees: Employee[];
   shifts: Shift[];
   policies: Policy[];
+  shiftGroups: ShiftGroup[];
+  ruleMasters: Pick<
+    Policy,
+    | 'id'
+    | 'code'
+    | 'name'
+    | 'version'
+    | 'effectiveFrom'
+    | 'config'
+    | 'approvalStatus'
+    | 'createdBy'
+  >[];
+  masters?: Record<ScopeKey, { id: string; name: string }[]>;
+  approvalOptions: { id: string; name: string }[];
   assignments: Assignment[];
   formulas: Formula[];
   corrections: Correction[];
@@ -173,13 +265,14 @@ type Library = {
 type Save = (path: string, body: unknown) => Promise<unknown>;
 const sections = [
   ['policies', 'Policies'],
+  ['rules', 'Attendance rules'],
+  ['shift-groups', 'Shift groups'],
   ['assignments', 'Assignments'],
   ['capture', 'Punch capture & import'],
   ['register', 'Daily register'],
   ['regularization', 'Regularization'],
   ['summary', 'Monthly summary'],
   ['verification', 'Verification & exceptions'],
-  ['hierarchy', 'Approval hierarchy'],
   ['review', 'Monthly review'],
 ];
 const field = 'workspace-input w-full';
@@ -221,12 +314,14 @@ function Select({
   options,
   placeholder = 'Select…',
   required = true,
+  disabled = false,
 }: {
   value: string;
   onChange: (v: string) => void;
   options: { value: string; label: string }[];
   placeholder?: string;
   required?: boolean;
+  disabled?: boolean;
 }) {
   return (
     <select
@@ -234,6 +329,7 @@ function Select({
       value={value}
       onChange={(e) => onChange(e.target.value)}
       required={required}
+      disabled={disabled}
     >
       <option value="">{placeholder}</option>
       {options.map((o) => (
@@ -269,6 +365,7 @@ function EmployeeSelect({
   );
 }
 const numericFields = [
+  ['minimumMinutes', 'Minimum working minutes', 1, 1440],
   ['fullDayMinutes', 'Full-day threshold (minutes)', 0, 1440],
   ['halfDayMinutes', 'Half-day threshold (minutes)', 0, 1440],
   ['scheduledBreakMinutes', 'Scheduled break (minutes)', 0, 1439],
@@ -285,23 +382,964 @@ const booleanFields = [
   ['paidHoliday', 'Paid holidays'],
   ['paidWeeklyOff', 'Paid weekly offs'],
 ] as const;
-function Policies({
+function WeeklyOffFields({
+  pattern,
+  change,
+  disabled = false,
+}: {
+  pattern: WeeklyOffPattern;
+  change: (pattern: WeeklyOffPattern) => void;
+  disabled?: boolean;
+}) {
+  const days = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
+  const needsDays = ['FIXED', 'ALTERNATE', 'WEEK_SPECIFIC'].includes(
+    pattern.type,
+  );
+  return (
+    <fieldset disabled={disabled} className="rounded-lg border p-3 space-y-3">
+      <legend className="font-medium">Weekly off pattern</legend>
+      <Label name="Pattern">
+        <Select
+          value={pattern.type}
+          onChange={(type) => change({ ...pattern, type })}
+          options={[
+            { value: 'BRANCH', label: 'Branch schedule' },
+            { value: 'NONE', label: 'None' },
+            { value: 'FIXED', label: 'Fixed weekdays' },
+            { value: 'ALTERNATE', label: 'Alternate weeks' },
+            { value: 'WEEK_SPECIFIC', label: 'Specific weeks of month' },
+            { value: 'ROTATIONAL', label: 'Rotational' },
+          ]}
+        />
+      </Label>
+      {needsDays && (
+        <div className="flex flex-wrap gap-3">
+          {days.map((day, index) => (
+            <label key={day}>
+              <input
+                type="checkbox"
+                checked={pattern.days.includes(index + 1)}
+                onChange={(e) =>
+                  change({
+                    ...pattern,
+                    days: e.target.checked
+                      ? [...pattern.days, index + 1]
+                      : pattern.days.filter((value) => value !== index + 1),
+                  })
+                }
+              />{' '}
+              {day}
+            </label>
+          ))}
+        </div>
+      )}
+      {pattern.type === 'WEEK_SPECIFIC' && (
+        <div className="flex gap-3">
+          {[1, 2, 3, 4, 5].map((week) => (
+            <label key={week}>
+              <input
+                type="checkbox"
+                checked={pattern.weekNumbers?.includes(week) ?? false}
+                onChange={(e) =>
+                  change({
+                    ...pattern,
+                    weekNumbers: e.target.checked
+                      ? [...(pattern.weekNumbers ?? []), week]
+                      : (pattern.weekNumbers ?? []).filter(
+                          (value) => value !== week,
+                        ),
+                  })
+                }
+              />{' '}
+              Week {week}
+            </label>
+          ))}
+        </div>
+      )}
+      {['ALTERNATE', 'ROTATIONAL'].includes(pattern.type) && (
+        <Label name="Cycle anchor date">
+          <input
+            className={field}
+            type="date"
+            required
+            value={pattern.anchor ?? ''}
+            onChange={(e) => change({ ...pattern, anchor: e.target.value })}
+          />
+        </Label>
+      )}
+      {pattern.type === 'ROTATIONAL' && (
+        <>
+          <Label name="Cycle length (days)">
+            <input
+              className={field}
+              type="number"
+              min={1}
+              max={366}
+              required
+              value={pattern.cycleLength ?? ''}
+              onChange={(e) =>
+                change({ ...pattern, cycleLength: Number(e.target.value) })
+              }
+            />
+          </Label>
+          <Label name="Off days within cycle">
+            <select
+              multiple
+              required
+              className={field}
+              value={(pattern.cycleDays ?? []).map(String)}
+              onChange={(e) =>
+                change({
+                  ...pattern,
+                  cycleDays: Array.from(e.target.selectedOptions, (option) =>
+                    Number(option.value),
+                  ),
+                })
+              }
+            >
+              {Array.from(
+                {
+                  length: Math.min(366, Math.max(0, pattern.cycleLength ?? 0)),
+                },
+                (_, i) => (
+                  <option key={i + 1} value={i + 1}>
+                    Day {i + 1}
+                  </option>
+                ),
+              )}
+            </select>
+          </Label>
+        </>
+      )}
+    </fieldset>
+  );
+}
+function OvertimeFields({
+  limits,
+  change,
+  disabled = false,
+}: {
+  limits: OvertimeLimits;
+  change: (limits: OvertimeLimits) => void;
+  disabled?: boolean;
+}) {
+  const fields = [
+    ['allowHolidayAttendance', 'Allow holiday attendance'],
+    ['allowWeeklyOffAttendance', 'Allow weekly off attendance'],
+    ['holidayOvertime', 'Holiday overtime eligible'],
+    ['weeklyOffOvertime', 'Weekly off overtime eligible'],
+  ] as const;
+  return (
+    <fieldset disabled={disabled} className="rounded-lg border p-3 space-y-3">
+      <legend className="font-medium">Overtime and holidays</legend>
+      <div className="grid gap-3 md:grid-cols-2">
+        <Label name="Minimum eligible overtime (minutes)">
+          <input
+            className={field}
+            type="number"
+            required
+            min={1}
+            max={1440}
+            value={limits.minMinutes}
+            onChange={(e) =>
+              change({ ...limits, minMinutes: Number(e.target.value) })
+            }
+          />
+        </Label>
+        <Label name="Maximum eligible overtime (minutes)">
+          <input
+            className={field}
+            type="number"
+            min={limits.minMinutes}
+            max={1440}
+            value={limits.maxMinutes ?? ''}
+            onChange={(e) =>
+              change({
+                ...limits,
+                maxMinutes: e.target.value ? Number(e.target.value) : undefined,
+              })
+            }
+          />
+        </Label>
+      </div>
+      <div className="grid gap-2 md:grid-cols-2">
+        {fields.map(([key, label]) => (
+          <label key={key}>
+            <input
+              type="checkbox"
+              checked={limits[key]}
+              onChange={(e) => change({ ...limits, [key]: e.target.checked })}
+            />{' '}
+            {label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+function ExceptionFields({
+  rules,
+  change,
+  disabled = false,
+}: {
+  rules: ExceptionRule[];
+  change: (rules: ExceptionRule[]) => void;
+  disabled?: boolean;
+}) {
+  function update(type: ExceptionRule['type'], value: ExceptionRule) {
+    change(rules.map((rule) => (rule.type === type ? value : rule)));
+  }
+  return (
+    <fieldset disabled={disabled} className="rounded-lg border p-3 space-y-3">
+      <legend className="font-medium">
+        Late arrival and early departure exceptions
+      </legend>
+      {(['LATE', 'EARLY'] as const).map((type) => {
+        const rule = rules.find((row) => row.type === type);
+        return (
+          <fieldset key={type} className="rounded border p-3 space-y-3">
+            <legend>
+              {type === 'LATE' ? 'Late arrival' : 'Early departure'}
+            </legend>
+            <label>
+              <input
+                type="checkbox"
+                checked={!!rule}
+                onChange={(event) =>
+                  change(
+                    event.target.checked
+                      ? [
+                          ...rules,
+                          {
+                            type,
+                            markAfterMinutes: 1,
+                            period: 'MONTHLY',
+                            thresholds: [{ minMarks: 1, action: 'WARNING' }],
+                          },
+                        ]
+                      : rules.filter((row) => row.type !== type),
+                  )
+                }
+              />{' '}
+              Applicable
+            </label>
+            {rule && (
+              <>
+                <div className="grid gap-3 md:grid-cols-2">
+                  <Label name="Mark after grace (minutes)">
+                    <input
+                      className={field}
+                      type="number"
+                      required
+                      min={1}
+                      max={1440}
+                      value={rule.markAfterMinutes}
+                      onChange={(event) =>
+                        update(type, {
+                          ...rule,
+                          markAfterMinutes: Number(event.target.value),
+                        })
+                      }
+                    />
+                  </Label>
+                  <Label name="Mark period">
+                    <Select
+                      value={rule.period}
+                      onChange={(period) => update(type, { ...rule, period })}
+                      options={['DAILY', 'WEEKLY', 'MONTHLY', 'QUARTERLY'].map(
+                        (value) => ({
+                          value,
+                          label: value[0] + value.slice(1).toLowerCase(),
+                        }),
+                      )}
+                    />
+                  </Label>
+                </div>
+                {rule.thresholds.map((threshold, index) => {
+                  const edit = (value: typeof threshold) =>
+                    update(type, {
+                      ...rule,
+                      thresholds: rule.thresholds.map((row, i) =>
+                        i === index ? value : row,
+                      ),
+                    });
+                  return (
+                    <div key={index} className="grid gap-2 md:grid-cols-3">
+                      <Label name="Minimum marks">
+                        <input
+                          className={field}
+                          required
+                          type="number"
+                          min={1}
+                          value={threshold.minMarks}
+                          onChange={(e) =>
+                            edit({
+                              ...threshold,
+                              minMarks: Number(e.target.value),
+                            })
+                          }
+                        />
+                      </Label>
+                      <Label name="Maximum marks">
+                        <input
+                          className={field}
+                          type="number"
+                          min={threshold.minMarks}
+                          value={threshold.maxMarks ?? ''}
+                          onChange={(e) =>
+                            edit({
+                              ...threshold,
+                              maxMarks: e.target.value
+                                ? Number(e.target.value)
+                                : undefined,
+                            })
+                          }
+                        />
+                      </Label>
+                      <Label name="Action">
+                        <Select
+                          value={threshold.action}
+                          onChange={(action) => edit({ ...threshold, action })}
+                          options={[
+                            { value: 'WARNING', label: 'Warning' },
+                            { value: 'HALF_DAY', label: 'Half day' },
+                            { value: 'REVIEW', label: 'Regularization review' },
+                          ]}
+                        />
+                      </Label>
+                      {rule.thresholds.length > 1 && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() =>
+                            update(type, {
+                              ...rule,
+                              thresholds: rule.thresholds.filter(
+                                (_, i) => i !== index,
+                              ),
+                            })
+                          }
+                        >
+                          Remove threshold
+                        </Button>
+                      )}
+                    </div>
+                  );
+                })}
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    update(type, {
+                      ...rule,
+                      thresholds: [
+                        ...rule.thresholds,
+                        {
+                          minMarks:
+                            (rule.thresholds.at(-1)?.maxMarks ??
+                              rule.thresholds.at(-1)?.minMarks ??
+                              0) + 1,
+                          action: 'REVIEW',
+                        },
+                      ],
+                    })
+                  }
+                >
+                  Add threshold
+                </Button>
+              </>
+            )}
+          </fieldset>
+        );
+      })}
+    </fieldset>
+  );
+}
+function ShiftGroups({
   data,
   manage,
+  approve,
   busy,
   save,
 }: {
   data: Library;
   manage: boolean;
+  approve: boolean;
+  busy: boolean;
+  save: Save;
+}) {
+  const [code, setCode] = useState('');
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [effectiveFrom, setEffectiveFrom] = useState('');
+  const [branches, setBranches] = useState<string[]>([]);
+  const [shifts, setShifts] = useState<string[]>([]);
+  const [defaultShift, setDefaultShift] = useState('');
+  const [enabled, setEnabled] = useState(true);
+  const selectIds = (event: React.ChangeEvent<HTMLSelectElement>) =>
+    Array.from(event.target.selectedOptions, (option) => option.value);
+  return (
+    <div className="space-y-4">
+      {manage && (
+        <form
+          className={panel}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save('/shift-groups', {
+              code,
+              name,
+              description,
+              effectiveFrom,
+              branchIds: branches,
+              shiftIds: shifts,
+              defaultShiftId: defaultShift,
+              active: enabled,
+            });
+          }}
+        >
+          <h2 className="font-semibold">Shift Group Master</h2>
+          <div className="grid gap-3 md:grid-cols-3">
+            <Label name="Group code">
+              <input
+                className={field}
+                required
+                pattern="[A-Z][A-Z0-9_]*"
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+              />
+            </Label>
+            <Label name="Group name">
+              <input
+                className={field}
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </Label>
+            <Label name="Effective from">
+              <input
+                className={field}
+                required
+                type="date"
+                value={effectiveFrom}
+                onChange={(e) => setEffectiveFrom(e.target.value)}
+              />
+            </Label>
+            <Label name="Branches">
+              <select
+                className={field}
+                multiple
+                required
+                value={branches}
+                onChange={(e) => setBranches(selectIds(e))}
+              >
+                {data.masters?.branchIds.map((branch) => (
+                  <option key={branch.id} value={branch.id}>
+                    {branch.name}
+                  </option>
+                ))}
+              </select>
+            </Label>
+            <Label name="Shifts">
+              <select
+                className={field}
+                multiple
+                required
+                value={shifts}
+                onChange={(e) => {
+                  const ids = selectIds(e);
+                  setShifts(ids);
+                  if (!ids.includes(defaultShift))
+                    setDefaultShift(ids[0] ?? '');
+                }}
+              >
+                {data.shifts
+                  .filter((shift) => shift.active)
+                  .map((shift) => (
+                    <option key={shift.id} value={shift.id}>
+                      {shift.name} · {shift.startTime}–{shift.endTime}
+                    </option>
+                  ))}
+              </select>
+            </Label>
+            <Label name="Default shift">
+              <Select
+                value={defaultShift}
+                onChange={setDefaultShift}
+                options={data.shifts
+                  .filter((shift) => shifts.includes(shift.id))
+                  .map((shift) => ({ value: shift.id, label: shift.name }))}
+              />
+            </Label>
+            <Label name="Description">
+              <input
+                className={field}
+                maxLength={1000}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </Label>
+            <label>
+              <input
+                type="checkbox"
+                checked={enabled}
+                onChange={(e) => setEnabled(e.target.checked)}
+              />{' '}
+              Enabled
+            </label>
+          </div>
+          <Button type="submit" disabled={busy}>
+            Submit group for approval
+          </Button>
+        </form>
+      )}
+      <div className="workspace-table overflow-x-auto">
+        <table className="w-full text-sm text-left">
+          <thead>
+            <tr>
+              {[
+                'Group',
+                'Version',
+                'Effective from',
+                'Shifts',
+                'Approval',
+                'Actions',
+              ].map((label) => (
+                <th className="p-3" key={label}>
+                  {label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {data.shiftGroups.map((group) => (
+              <tr key={group.id} className="border-t">
+                <td className="p-3">
+                  {group.code} · {group.name}
+                </td>
+                <td className="p-3">{group.version}</td>
+                <td className="p-3">{dateOnly(group.effectiveFrom)}</td>
+                <td className="p-3">
+                  {group.mappings
+                    .map(
+                      (mapping) =>
+                        data.shifts.find(
+                          (shift) => shift.id === mapping.shiftId,
+                        )?.name,
+                    )
+                    .filter(Boolean)
+                    .join(', ')}
+                </td>
+                <td className="p-3">{group.approvalStatus}</td>
+                <td className="p-3 flex gap-2">
+                  {approve &&
+                    group.approvalStatus === 'PENDING' &&
+                    group.createdBy !== data.viewerId && (
+                      <>
+                        <Button
+                          disabled={busy}
+                          onClick={() =>
+                            save('/shift-groups/' + group.id + '/approve', {})
+                          }
+                        >
+                          Approve
+                        </Button>
+                        <Button
+                          disabled={busy}
+                          variant="outline"
+                          onClick={() =>
+                            save('/shift-groups/' + group.id + '/reject', {})
+                          }
+                        >
+                          Reject
+                        </Button>
+                      </>
+                    )}
+                  {manage && group.approvalStatus !== 'PENDING' && (
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setCode(group.code);
+                        setName(group.name);
+                        setDescription(group.description);
+                        setEffectiveFrom('');
+                        setBranches(group.branchIds);
+                        setShifts(
+                          group.mappings.map((mapping) => mapping.shiftId),
+                        );
+                        setDefaultShift(group.defaultShiftId);
+                        setEnabled(group.active);
+                      }}
+                    >
+                      New version
+                    </Button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!data.shiftGroups.length && (
+          <p className="p-4 text-muted-foreground">No shift groups.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+function RuleMasters({
+  data,
+  manage,
+  approve,
+  busy,
+  save,
+}: {
+  data: Library;
+  manage: boolean;
+  approve: boolean;
+  busy: boolean;
+  save: Save;
+}) {
+  const [code, setCode] = useState('');
+  const [name, setName] = useState('');
+  const [effective, setEffective] = useState('');
+  const [numbers, setNumbers] = useState<Record<string, string>>({});
+  const [flags, setFlags] = useState<Record<string, boolean>>({});
+  const [breakMode, setBreakMode] = useState('PUNCHED');
+  const [basis, setBasis] = useState('TOTAL_WORKING_HOURS');
+  const [flexibleStartWindow, setFlexibleStartWindow] =
+    useState<FlexibleStartWindow>({ beforeMinutes: 0, afterMinutes: 0 });
+  const [weeklyOffPattern, setWeeklyOffPattern] = useState(defaultPattern);
+  const [overtimeLimits, setOvertimeLimits] = useState(defaultOvertimeLimits);
+  const [exceptions, setExceptions] = useState<ExceptionRule[]>([]);
+  const [enabled, setEnabled] = useState(true);
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    await save('/rules', {
+      code,
+      name,
+      effectiveFrom: effective,
+      config: {
+        ...Object.fromEntries(
+          numericFields.map(([key]) => [key, Number(numbers[key])]),
+        ),
+        ...Object.fromEntries(
+          booleanFields.map(([key]) => [key, !!flags[key]]),
+        ),
+        calculationBasis: basis,
+        ...(flexibleStartWindow.beforeMinutes ||
+        flexibleStartWindow.afterMinutes
+          ? { flexibleStartWindow }
+          : {}),
+        weeklyOffPattern,
+        overtimeLimits,
+        exceptions,
+        breakMode,
+        enabled,
+      },
+    });
+  }
+  return (
+    <div className="space-y-4">
+      {manage && (
+        <form className={panel} onSubmit={submit}>
+          <h2 className="font-semibold">Attendance Rule Master</h2>
+          <div className="grid gap-3 md:grid-cols-3">
+            <Label name="Rule code">
+              <input
+                className={field}
+                required
+                pattern="[A-Z][A-Z0-9_]*"
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+              />
+            </Label>
+            <Label name="Rule name">
+              <input
+                className={field}
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </Label>
+            <Label name="Effective from">
+              <input
+                type="date"
+                className={field}
+                required
+                value={effective}
+                onChange={(e) => setEffective(e.target.value)}
+              />
+            </Label>
+            <Label name="Calculation basis">
+              <Select
+                value={basis}
+                onChange={setBasis}
+                options={[
+                  {
+                    value: 'TOTAL_WORKING_HOURS',
+                    label: 'Total working hours',
+                  },
+                  { value: 'FIRST_IN_LAST_OUT', label: 'First in – last out' },
+                ]}
+              />
+            </Label>
+            <Label name="Break handling">
+              <Select
+                value={breakMode}
+                onChange={setBreakMode}
+                options={[
+                  { value: 'PUNCHED', label: 'Punch gaps only' },
+                  { value: 'FIXED', label: 'Fixed break' },
+                  { value: 'NONE', label: 'No break deduction' },
+                ]}
+              />
+            </Label>
+            {numericFields.map(([key, label, min, max]) => (
+              <Label key={key} name={label}>
+                <input
+                  className={field}
+                  type="number"
+                  min={min}
+                  max={max}
+                  step={1}
+                  required
+                  value={numbers[key] ?? ''}
+                  onChange={(e) =>
+                    setNumbers({ ...numbers, [key]: e.target.value })
+                  }
+                />
+              </Label>
+            ))}
+          </div>
+          <fieldset className="rounded-lg border p-3 space-y-3">
+            <legend className="font-medium">Flexible shift start</legend>
+            <p className="text-sm text-muted-foreground">
+              Allow the first IN punch to set the day’s scheduled start within
+              this range. The assigned shift duration stays the same.
+            </p>
+            <div className="grid gap-3 md:grid-cols-2">
+              {(['beforeMinutes', 'afterMinutes'] as const).map((key) => (
+                <Label
+                  key={key}
+                  name={
+                    key === 'beforeMinutes'
+                      ? 'Minutes before assigned start'
+                      : 'Minutes after assigned start'
+                  }
+                >
+                  <input
+                    className={field}
+                    type="number"
+                    min="0"
+                    max="720"
+                    step="1"
+                    value={flexibleStartWindow[key]}
+                    onChange={(e) =>
+                      setFlexibleStartWindow({
+                        ...flexibleStartWindow,
+                        [key]: Number(e.target.value),
+                      })
+                    }
+                  />
+                </Label>
+              ))}
+            </div>
+          </fieldset>
+          <div className="grid gap-2 md:grid-cols-2">
+            {booleanFields.map(([key, label]) => (
+              <label key={key} className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={!!flags[key]}
+                  onChange={(e) =>
+                    setFlags({ ...flags, [key]: e.target.checked })
+                  }
+                />
+                {label}
+              </label>
+            ))}
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={enabled}
+                onChange={(e) => setEnabled(e.target.checked)}
+              />{' '}
+              Enabled
+            </label>
+          </div>
+          <WeeklyOffFields
+            pattern={weeklyOffPattern}
+            change={setWeeklyOffPattern}
+          />
+          <OvertimeFields limits={overtimeLimits} change={setOvertimeLimits} />
+          <ExceptionFields rules={exceptions} change={setExceptions} />
+          <Button type="submit" disabled={busy}>
+            Submit rule for approval
+          </Button>
+        </form>
+      )}
+      <div className="workspace-table overflow-x-auto">
+        <table className="w-full text-sm text-left">
+          <thead>
+            <tr>
+              {['Rule', 'Version', 'Effective from', 'Approval', 'Actions'].map(
+                (label) => (
+                  <th key={label} className="p-3">
+                    {label}
+                  </th>
+                ),
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {data.ruleMasters.map((row) => (
+              <tr key={row.id} className="border-t">
+                <td className="p-3">
+                  {row.code} · {row.name}
+                </td>
+                <td className="p-3">{row.version}</td>
+                <td className="p-3">{dateOnly(row.effectiveFrom)}</td>
+                <td className="p-3">{row.approvalStatus}</td>
+                <td className="p-3 flex gap-2">
+                  {approve &&
+                    row.createdBy !== data.viewerId &&
+                    row.approvalStatus === 'PENDING' && (
+                      <>
+                        <Button
+                          disabled={busy}
+                          onClick={() =>
+                            save('/rules/' + row.id + '/approve', {})
+                          }
+                        >
+                          Approve
+                        </Button>
+                        <Button
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() =>
+                            save('/rules/' + row.id + '/reject', {})
+                          }
+                        >
+                          Reject
+                        </Button>
+                      </>
+                    )}
+                  {manage && row.approvalStatus !== 'PENDING' && (
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setCode(row.code);
+                        setName(row.name);
+                        setEffective('');
+                        setNumbers(
+                          Object.fromEntries(
+                            numericFields.map(([key]) => [
+                              key,
+                              String(row.config[key] ?? ''),
+                            ]),
+                          ),
+                        );
+                        setFlags(
+                          Object.fromEntries(
+                            booleanFields.map(([key]) => [
+                              key,
+                              !!row.config[key],
+                            ]),
+                          ),
+                        );
+                        setBreakMode(String(row.config.breakMode));
+                        setExceptions(
+                          (row.config.exceptions as
+                            ExceptionRule[] | undefined) ?? [],
+                        );
+                        setOvertimeLimits(
+                          (row.config.overtimeLimits as
+                            OvertimeLimits | undefined) ?? {
+                            ...defaultOvertimeLimits,
+                            holidayOvertime: !!row.config.overtimeOnOffDays,
+                            weeklyOffOvertime: !!row.config.overtimeOnOffDays,
+                          },
+                        );
+                        setWeeklyOffPattern(
+                          (row.config.weeklyOffPattern as
+                            WeeklyOffPattern | undefined) ?? defaultPattern,
+                        );
+                        setBasis(
+                          String(
+                            row.config.calculationBasis ??
+                              'TOTAL_WORKING_HOURS',
+                          ),
+                        );
+                        setFlexibleStartWindow(
+                          (row.config.flexibleStartWindow as
+                            FlexibleStartWindow | undefined) ?? {
+                            beforeMinutes: 0,
+                            afterMinutes: 0,
+                          },
+                        );
+                        setEnabled(row.config.enabled !== false);
+                      }}
+                    >
+                      New version
+                    </Button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!data.ruleMasters.length && (
+          <p className="p-4 text-muted-foreground">No attendance rules.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+function Policies({
+  data,
+  manage,
+  approve,
+  busy,
+  save,
+}: {
+  data: Library;
+  manage: boolean;
+  approve: boolean;
   busy: boolean;
   save: Save;
 }) {
   const [code, setCode] = useState(''),
+    [policyNumber, setPolicyNumber] = useState(''),
     [name, setName] = useState(''),
     [effective, setEffective] = useState('');
   const [numbers, setNumbers] = useState<Record<string, string>>({}),
     [flags, setFlags] = useState<Record<string, boolean>>({}),
     [breakMode, setBreakMode] = useState('');
+  const [approvalStages, setApprovalStages] = useState([
+    { primary: 'Reporting manager', fallback: 'Tenant Admin' },
+  ]);
+  const [ruleId, setRuleId] = useState('');
+  const [shiftGroupId, setShiftGroupId] = useState('');
+  const [weeklyOffPattern, setWeeklyOffPattern] = useState(defaultPattern);
+  const [overtimeLimits, setOvertimeLimits] = useState(defaultOvertimeLimits);
+  const [exceptions, setExceptions] = useState<ExceptionRule[]>([]);
+  const [policyScope, setPolicyScope] = useState<PolicyScope>(emptyScope);
+  const [effectiveTo, setEffectiveTo] = useState('');
+  const [description, setDescription] = useState('');
+  const [enabled, setEnabled] = useState(true);
+  const [shiftStartTime, setShiftStartTime] = useState('');
+  const [shiftEndTime, setShiftEndTime] = useState('');
+  const [calculationBasis, setCalculationBasis] = useState(
+    'TOTAL_WORKING_HOURS',
+  );
   const candidates = Object.fromEntries(
     data.requiredFormulaCodes.map((code) => [
       code,
@@ -324,10 +1362,25 @@ function Policies({
       ),
       ...Object.fromEntries(booleanFields.map(([key]) => [key, !!flags[key]])),
       breakMode,
+      calculationBasis,
+      weeklyOffPattern,
+      overtimeLimits,
+      exceptions,
+      enabled,
+      description,
+      ...(effectiveTo ? { effectiveTo } : {}),
+      scope: policyScope,
+      ...(shiftStartTime || shiftEndTime
+        ? { shiftStartTime, shiftEndTime }
+        : {}),
     };
     await save('/policies', {
-      code,
+      code: code || undefined,
+      policyNumber,
       name,
+      approvalStages,
+      ruleId: ruleId || undefined,
+      shiftGroupId: shiftGroupId || undefined,
       effectiveFrom: effective,
       config,
       formulas: Object.fromEntries(
@@ -344,10 +1397,16 @@ function Policies({
             <Label name="Policy code">
               <input
                 className={field}
+                readOnly
+                value={code || 'Generated on save'}
+              />
+            </Label>
+            <Label name="Policy number">
+              <input
+                className={field}
                 required
-                pattern="[A-Z][A-Z0-9_]*"
-                value={code}
-                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                value={policyNumber}
+                onChange={(e) => setPolicyNumber(e.target.value)}
               />
             </Label>
             <Label name="Policy name">
@@ -369,6 +1428,117 @@ function Policies({
             </Label>
           </div>
           <div className="grid gap-3 md:grid-cols-3">
+            <Label name="Effective to">
+              <input
+                type="date"
+                className={field}
+                value={effectiveTo}
+                min={effective}
+                onChange={(e) => setEffectiveTo(e.target.value)}
+              />
+            </Label>
+            <Label name="Description">
+              <input
+                className={field}
+                value={description}
+                maxLength={1000}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </Label>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={enabled}
+                onChange={(e) => setEnabled(e.target.checked)}
+              />{' '}
+              Enabled
+            </label>
+            {(Object.keys(scopeLabels) as ScopeKey[]).map((key) => (
+              <Label key={key} name={scopeLabels[key]}>
+                <select
+                  multiple
+                  className={field}
+                  required={key === 'branchIds' || key === 'categoryIds'}
+                  value={policyScope[key]}
+                  onChange={(e) =>
+                    setPolicyScope({
+                      ...policyScope,
+                      [key]: Array.from(
+                        e.target.selectedOptions,
+                        (option) => option.value,
+                      ),
+                    })
+                  }
+                >
+                  {data.masters?.[key].map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.name}
+                    </option>
+                  ))}
+                </select>
+              </Label>
+            ))}
+          </div>
+          <Label name="Reusable attendance rule">
+            <Select
+              value={ruleId}
+              required={false}
+              placeholder="Configure policy rule directly"
+              onChange={(id) => {
+                setRuleId(id);
+                const rule = data.ruleMasters.find((r) => r.id === id);
+                if (rule) {
+                  setNumbers(
+                    Object.fromEntries(
+                      numericFields.map(([key]) => [
+                        key,
+                        String(rule.config[key] ?? ''),
+                      ]),
+                    ),
+                  );
+                  setFlags(
+                    Object.fromEntries(
+                      booleanFields.map(([key]) => [key, !!rule.config[key]]),
+                    ),
+                  );
+                  setBreakMode(String(rule.config.breakMode));
+                  setExceptions(
+                    (rule.config.exceptions as ExceptionRule[] | undefined) ??
+                      [],
+                  );
+                  setOvertimeLimits(
+                    (rule.config.overtimeLimits as
+                      OvertimeLimits | undefined) ?? {
+                      ...defaultOvertimeLimits,
+                      holidayOvertime: !!rule.config.overtimeOnOffDays,
+                      weeklyOffOvertime: !!rule.config.overtimeOnOffDays,
+                    },
+                  );
+                  setWeeklyOffPattern(
+                    (rule.config.weeklyOffPattern as
+                      WeeklyOffPattern | undefined) ?? defaultPattern,
+                  );
+                  setCalculationBasis(
+                    String(
+                      rule.config.calculationBasis ?? 'TOTAL_WORKING_HOURS',
+                    ),
+                  );
+                }
+              }}
+              options={data.ruleMasters
+                .filter(
+                  (r) =>
+                    r.approvalStatus === 'APPROVED' &&
+                    r.config.enabled !== false &&
+                    (!effective || dateOnly(r.effectiveFrom) <= effective),
+                )
+                .map((r) => ({
+                  value: r.id,
+                  label: r.code + ' · ' + r.name + ' · v' + r.version,
+                }))}
+            />
+          </Label>
+          <div className="grid gap-3 md:grid-cols-3">
             {numericFields.map(([key, label, min, max]) => (
               <Label key={key} name={label}>
                 <input
@@ -379,15 +1549,70 @@ function Policies({
                   step={1}
                   required
                   value={numbers[key] ?? ''}
+                  readOnly={!!ruleId}
                   onChange={(e) =>
                     setNumbers({ ...numbers, [key]: e.target.value })
                   }
                 />
               </Label>
             ))}
+            <Label name="Shift group">
+              <Select
+                value={shiftGroupId}
+                onChange={setShiftGroupId}
+                required={false}
+                placeholder="Any active shift"
+                options={data.shiftGroups
+                  .filter(
+                    (group) =>
+                      group.active &&
+                      group.approvalStatus === 'APPROVED' &&
+                      (!effective ||
+                        dateOnly(group.effectiveFrom) <= effective),
+                  )
+                  .map((group) => ({
+                    value: group.id,
+                    label:
+                      group.code + ' · ' + group.name + ' · v' + group.version,
+                  }))}
+              />
+            </Label>
+            <Label name="Policy shift start override">
+              <input
+                type="time"
+                className={field}
+                value={shiftStartTime}
+                onChange={(e) => setShiftStartTime(e.target.value)}
+                required={!!shiftEndTime}
+              />
+            </Label>
+            <Label name="Policy shift end override">
+              <input
+                type="time"
+                className={field}
+                value={shiftEndTime}
+                onChange={(e) => setShiftEndTime(e.target.value)}
+                required={!!shiftStartTime}
+              />
+            </Label>
+            <Label name="Calculation basis">
+              <Select
+                value={calculationBasis}
+                disabled={!!ruleId}
+                onChange={setCalculationBasis}
+                options={[
+                  {
+                    value: 'TOTAL_WORKING_HOURS',
+                    label: 'Total working hours',
+                  },
+                  { value: 'FIRST_IN_LAST_OUT', label: 'First in – last out' },
+                ]}
+              />
+            </Label>
             <Label name="Break handling">
               <Select
                 value={breakMode}
+                disabled={!!ruleId}
                 onChange={setBreakMode}
                 options={[
                   {
@@ -395,6 +1620,7 @@ function Policies({
                     label: 'Fixed unpaid break, adjusted for punched gaps',
                   },
                   { value: 'PUNCHED', label: 'Punch gaps only' },
+                  { value: 'NONE', label: 'No break deduction' },
                 ]}
               />
             </Label>
@@ -405,6 +1631,7 @@ function Policies({
                 <input
                   type="checkbox"
                   checked={!!flags[key]}
+                  disabled={!!ruleId}
                   onChange={(e) =>
                     setFlags({ ...flags, [key]: e.target.checked })
                   }
@@ -413,6 +1640,87 @@ function Policies({
               </label>
             ))}
           </div>
+          <WeeklyOffFields
+            pattern={weeklyOffPattern}
+            change={setWeeklyOffPattern}
+            disabled={!!ruleId}
+          />
+          <ExceptionFields
+            rules={exceptions}
+            change={setExceptions}
+            disabled={!!ruleId}
+          />
+          <OvertimeFields
+            limits={overtimeLimits}
+            change={setOvertimeLimits}
+            disabled={!!ruleId}
+          />
+          <fieldset className="rounded-lg border p-3 space-y-3">
+            <legend className="font-medium">Attendance approval levels</legend>
+            {approvalStages.map((stage, index) => (
+              <div key={index} className="grid gap-2 md:grid-cols-2">
+                <Label name={'Level L' + index}>
+                  <Select
+                    value={stage.primary}
+                    onChange={(primary) =>
+                      setApprovalStages(
+                        approvalStages.map((row, i) =>
+                          i === index ? { ...row, primary } : row,
+                        ),
+                      )
+                    }
+                    options={data.approvalOptions.map((o) => ({
+                      value: o.id,
+                      label: o.name,
+                    }))}
+                  />
+                </Label>
+                <Label name="Fallback approver">
+                  <Select
+                    value={stage.fallback}
+                    required={false}
+                    placeholder="None"
+                    onChange={(fallback) =>
+                      setApprovalStages(
+                        approvalStages.map((row, i) =>
+                          i === index ? { ...row, fallback } : row,
+                        ),
+                      )
+                    }
+                    options={data.approvalOptions
+                      .filter((o) => o.id !== stage.primary)
+                      .map((o) => ({ value: o.id, label: o.name }))}
+                  />
+                </Label>
+                {approvalStages.length > 1 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() =>
+                      setApprovalStages(
+                        approvalStages.filter((_, i) => i !== index),
+                      )
+                    }
+                  >
+                    Remove level L{index}
+                  </Button>
+                )}
+              </div>
+            ))}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={approvalStages.length >= 20}
+              onClick={() =>
+                setApprovalStages([
+                  ...approvalStages,
+                  { primary: 'HR role', fallback: '' },
+                ])
+              }
+            >
+              Add level
+            </Button>
+          </fieldset>
           <div className="rounded-lg border p-3 space-y-2">
             <h3 className="font-medium">Approved formula versions</h3>
             <p className="text-sm text-muted-foreground">
@@ -457,8 +1765,20 @@ function Policies({
               </details>
             )}
           </div>
+          {code && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setCode('');
+                setPolicyNumber('');
+              }}
+            >
+              Create new policy
+            </Button>
+          )}
           <Button disabled={busy || missing.length > 0} type="submit">
-            Save policy version
+            Submit for approval
           </Button>
         </form>
       )}
@@ -469,6 +1789,7 @@ function Policies({
               {[
                 'Policy',
                 'Version',
+                'Approval',
                 'Effective date',
                 'Thresholds',
                 'Break',
@@ -485,29 +1806,94 @@ function Policies({
               <tr key={p.id} className="border-t">
                 <td className="p-3">
                   {p.code} · {p.name}
+                  <br />
+                  {p.policyNumber}
                 </td>
                 <td className="p-3">{p.version}</td>
+                <td className="p-3">{p.approvalStatus}</td>
                 <td className="p-3">{dateOnly(p.effectiveFrom)}</td>
                 <td className="p-3">
-                  {p.config.fullDayMinutes} / {p.config.halfDayMinutes} min
+                  {String(p.config.fullDayMinutes)} /{' '}
+                  {String(p.config.halfDayMinutes)} min
                 </td>
                 <td className="p-3">
-                  {p.config.scheduledBreakMinutes} min · {p.config.breakMode}
+                  {String(p.config.scheduledBreakMinutes)} min ·{' '}
+                  {String(p.config.breakMode)}
                 </td>
                 <td className="p-3">
-                  {manage && (
+                  {approve &&
+                    p.createdBy !== data.viewerId &&
+                    p.approvalStatus === 'PENDING' && (
+                      <div className="flex gap-2">
+                        <Button
+                          disabled={busy}
+                          onClick={() =>
+                            save('/policies/' + p.id + '/approve', {})
+                          }
+                        >
+                          Approve
+                        </Button>
+                        <Button
+                          disabled={busy}
+                          variant="outline"
+                          onClick={() =>
+                            save('/policies/' + p.id + '/reject', {})
+                          }
+                        >
+                          Reject
+                        </Button>
+                      </div>
+                    )}
+                  {manage && p.approvalStatus !== 'PENDING' && (
                     <Button
                       variant="outline"
                       type="button"
                       onClick={() => {
                         setCode(p.code);
+                        setPolicyNumber(p.policyNumber ?? p.code);
                         setName(p.name);
                         setEffective('');
+                        setRuleId(p.ruleId ?? '');
+                        setShiftGroupId(p.shiftGroupId ?? '');
+                        setExceptions(
+                          (p.config.exceptions as
+                            ExceptionRule[] | undefined) ?? [],
+                        );
+                        setOvertimeLimits(
+                          (p.config.overtimeLimits as
+                            OvertimeLimits | undefined) ?? {
+                            ...defaultOvertimeLimits,
+                            holidayOvertime: !!p.config.overtimeOnOffDays,
+                            weeklyOffOvertime: !!p.config.overtimeOnOffDays,
+                          },
+                        );
+                        setWeeklyOffPattern(
+                          (p.config.weeklyOffPattern as
+                            WeeklyOffPattern | undefined) ?? defaultPattern,
+                        );
+                        setApprovalStages(
+                          p.approvalRoutes[0]?.stages ?? [
+                            {
+                              primary: 'Reporting manager',
+                              fallback: 'Tenant Admin',
+                            },
+                          ],
+                        );
+                        setPolicyScope(
+                          (p.config.scope as PolicyScope | undefined) ??
+                            emptyScope,
+                        );
+                        setEffectiveTo(String(p.config.effectiveTo ?? ''));
+                        setDescription(String(p.config.description ?? ''));
+                        setEnabled(p.config.enabled !== false);
                         setNumbers(
                           Object.fromEntries(
                             numericFields.map(([key]) => [
                               key,
-                              String(p.config[key]),
+                              String(
+                                p.config[key] ??
+                                  (key === 'minimumMinutes' ? 1 : ''),
+                              ),
                             ]),
                           ),
                         );
@@ -520,6 +1906,15 @@ function Policies({
                           ),
                         );
                         setBreakMode(String(p.config.breakMode));
+                        setShiftStartTime(
+                          String(p.config.shiftStartTime ?? ''),
+                        );
+                        setShiftEndTime(String(p.config.shiftEndTime ?? ''));
+                        setCalculationBasis(
+                          String(
+                            p.config.calculationBasis ?? 'TOTAL_WORKING_HOURS',
+                          ),
+                        );
                       }}
                     >
                       New version
@@ -593,13 +1988,28 @@ function Assignments({
             <Label name="Attendance policy">
               <Select
                 value={policyId}
-                onChange={setPolicyId}
+                onChange={(id) => {
+                  setPolicyId(id);
+                  const group = data.shiftGroups.find(
+                    (row) =>
+                      row.id ===
+                      data.policies.find((policy) => policy.id === id)
+                        ?.shiftGroupId,
+                  );
+                  if (group) setShiftId(group.defaultShiftId);
+                }}
                 options={data.policies
                   .filter(
                     (p) =>
+                      p.approvalStatus === 'APPROVED' &&
+                      p.config.enabled !== false &&
+                      (!effective ||
+                        !p.config.effectiveTo ||
+                        effective <= String(p.config.effectiveTo)) &&
                       (!effective || dateOnly(p.effectiveFrom) <= effective) &&
                       !data.policies.some(
                         (newer) =>
+                          newer.approvalStatus === 'APPROVED' &&
                           newer.code === p.code &&
                           newer.effectiveFrom > p.effectiveFrom &&
                           effective &&
@@ -614,7 +2024,21 @@ function Assignments({
                 value={shiftId}
                 onChange={setShiftId}
                 options={data.shifts
-                  .filter((s) => s.active)
+                  .filter((s) => {
+                    const group = data.shiftGroups.find(
+                      (row) =>
+                        row.id ===
+                        data.policies.find((policy) => policy.id === policyId)
+                          ?.shiftGroupId,
+                    );
+                    return (
+                      s.active &&
+                      (!group ||
+                        group.mappings.some(
+                          (mapping) => mapping.shiftId === s.id,
+                        ))
+                    );
+                  })
                   .map((s) => ({
                     value: s.id,
                     label: s.name + ' · ' + s.startTime + '–' + s.endTime,
@@ -1654,7 +3078,9 @@ export function Attendance({
     [failed, setFailed] = useState(false);
   const active = sections.some(([key]) => key === section)
     ? section
-    : 'register';
+    : section === 'hierarchy'
+      ? 'policies'
+      : 'register';
   async function save(path: string, body: unknown) {
     setBusy(true);
     setMessage('');
@@ -1706,23 +3132,26 @@ export function Attendance({
         subtitle="Capture punches, calculate records, verify exceptions and close attendance periods."
       />
       <nav aria-label="Attendance" className="workspace-tabs">
-        {sections
-          .filter(([key]) =>
-            ['policies', 'hierarchy'].includes(active ?? '')
-              ? ['policies', 'hierarchy'].includes(key)
-              : !['policies', 'hierarchy'].includes(key),
-          )
-          .map(([key, label]) => (
-            <Link
-              key={key}
-              href={'/app/attendance?section=' + key}
-              aria-current={key === active ? 'page' : undefined}
-              className="workspace-tab"
-            >
-              {label}
-            </Link>
-          ))}
+        {sections.map(([key, label]) => (
+          <Link
+            key={key}
+            href={'/app/attendance?section=' + key}
+            aria-current={key === active ? 'page' : undefined}
+            className="workspace-tab"
+          >
+            {label}
+          </Link>
+        ))}
       </nav>
+      {active &&
+        ['policies', 'rules', 'shift-groups'].includes(active) &&
+        manage &&
+        !data?.companyWide && (
+          <p className="rounded-lg border p-3 text-sm text-muted-foreground">
+            Attendance masters are visible here. Creating or approving them
+            requires company-wide attendance access.
+          </p>
+        )}
       <div className="flex flex-wrap gap-3 text-sm">
         <Link className="underline" href="/app/time-leave">
           Time & Leave
@@ -1760,6 +3189,25 @@ export function Attendance({
             <Policies
               data={data}
               manage={manage && data.companyWide}
+              approve={access('attendance.approve') && data.companyWide}
+              busy={busy}
+              save={save}
+            />
+          )}
+          {active === 'shift-groups' && (
+            <ShiftGroups
+              data={data}
+              manage={manage && data.companyWide}
+              approve={access('attendance.approve') && data.companyWide}
+              busy={busy}
+              save={save}
+            />
+          )}
+          {active === 'rules' && (
+            <RuleMasters
+              data={data}
+              manage={manage && data.companyWide}
+              approve={access('attendance.approve') && data.companyWide}
               busy={busy}
               save={save}
             />
@@ -1792,9 +3240,6 @@ export function Attendance({
           {active === 'summary' && <Monthly data={data} />}
           {active === 'verification' && (
             <DailyVerification data={data} busy={busy} save={save} />
-          )}
-          {active === 'hierarchy' && (
-            <ApprovalHierarchy busy={busy} save={save} />
           )}
           {active === 'review' && (
             <MonthlyReview

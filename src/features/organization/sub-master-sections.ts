@@ -1,7 +1,7 @@
 import type { ReferenceKind } from './reference-fields';
 
 const sections: {
-  kind: ReferenceKind | 'employee-code' | 'employee-status';
+  kind: ReferenceKind | 'employee-code' | 'employee-status' | 'address';
   title: string;
 }[] = [
   { kind: 'branches', title: 'Branch Master' },
@@ -11,9 +11,7 @@ const sections: {
   { kind: 'employee-categories', title: 'Employee Category Master' },
   { kind: 'employee-status', title: 'Employee Status Master' },
   { kind: 'banks', title: 'Bank Master' },
-  { kind: 'countries', title: 'Country Master' },
-  { kind: 'states', title: 'State Master' },
-  { kind: 'cities', title: 'City Master' },
+  { kind: 'address', title: 'Address Master' },
   { kind: 'employee-code', title: 'Employee Code Setup' },
   { kind: 'employment-types', title: 'Employment Type Master' },
   { kind: 'bank-branches', title: 'Bank Branch Master' },
@@ -31,5 +29,8 @@ export function selectedSubMaster(
   available: ReturnType<typeof availableSubMasters>,
   section?: string | null,
 ) {
-  return available.find(({ kind }) => kind === section) ?? available[0];
+  const selected = ['countries', 'states', 'cities'].includes(section ?? '')
+    ? 'address'
+    : section;
+  return available.find(({ kind }) => kind === selected) ?? available[0];
 }
