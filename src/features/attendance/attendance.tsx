@@ -777,7 +777,6 @@ function ShiftGroups({
   busy: boolean;
   save: Save;
 }) {
-  const [formOpen, setFormOpen] = useState(false);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -1009,6 +1008,7 @@ function RuleMasters({
   busy: boolean;
   save: Save;
 }) {
+  const [formOpen, setFormOpen] = useState(false);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [effective, setEffective] = useState('');
@@ -1216,120 +1216,159 @@ function RuleMasters({
           </div>
         </form>
       )}
-      <div className="workspace-table overflow-x-auto">
-        <table className="w-full text-sm text-left">
-          <thead>
-            <tr>
-              {['Rule', 'Version', 'Effective from', 'Approval', 'Actions'].map(
-                (label) => (
-                  <th key={label} className="p-3">
-                    {label}
-                  </th>
-                ),
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {data.ruleMasters.map((row) => (
-              <tr key={row.id} className="border-t">
-                <td className="p-3">
-                  {row.code} · {row.name}
-                </td>
-                <td className="p-3">{row.version}</td>
-                <td className="p-3">{dateOnly(row.effectiveFrom)}</td>
-                <td className="p-3">{row.approvalStatus}</td>
-                <td className="p-3 flex gap-2">
-                  {approve &&
-                    row.createdBy !== data.viewerId &&
-                    row.approvalStatus === 'PENDING' && (
-                      <>
-                        <Button
-                          disabled={busy}
-                          onClick={() =>
-                            save('/rules/' + row.id + '/approve', {})
-                          }
-                        >
-                          Approve
-                        </Button>
-                        <Button
-                          variant="outline"
-                          disabled={busy}
-                          onClick={() =>
-                            save('/rules/' + row.id + '/reject', {})
-                          }
-                        >
-                          Reject
-                        </Button>
-                      </>
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold">Attendance rules</h2>
+          {manage && (
+            <Button onClick={startNewRule}>
+              <Plus size={16} /> Add rule
+            </Button>
+          )}
+        </div>
+        {!data.ruleMasters.length ? (
+          <p className="panel text-center text-muted-foreground">
+            No attendance rules yet.
+          </p>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            {data.ruleMasters.map((row) => {
+              const window = row.config.flexibleStartWindow as
+                | FlexibleStartWindow
+                | undefined;
+              return (
+                <article
+                  key={row.id}
+                  className="workspace-metric flex min-w-0 flex-col gap-4 !p-4"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="break-all text-xs font-medium text-accent">
+                        {row.code} · v{row.version}
+                      </p>
+                      <h3 className="mt-1 break-words text-base font-semibold">
+                        {row.name}
+                      </h3>
+                    </div>
+                    <StatusBadge status={row.approvalStatus} />
+                  </div>
+                  <dl className="grid grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <dt className="text-xs text-muted">Effective from</dt>
+                      <dd className="mt-0.5">{dateOnly(row.effectiveFrom)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-muted">Calculation</dt>
+                      <dd className="mt-0.5">
+                        {row.config.calculationBasis === 'FIRST_IN_LAST_OUT'
+                          ? 'First in – last out'
+                          : 'Total working hours'}
+                      </dd>
+                    </div>
+                    <div className="col-span-2">
+                      <dt className="text-xs text-muted">
+                        Flexible shift window
+                      </dt>
+                      <dd className="mt-0.5">
+                        {window?.beforeMinutes ?? 0} min before /{' '}
+                        {window?.afterMinutes ?? 0} min after
+                      </dd>
+                    </div>
+                  </dl>
+                  <div className="mt-auto flex flex-wrap gap-2 border-t border-border pt-3">
+                    {approve &&
+                      row.createdBy !== data.viewerId &&
+                      row.approvalStatus === 'PENDING' && (
+                        <>
+                          <Button
+                            disabled={busy}
+                            onClick={() =>
+                              save('/rules/' + row.id + '/approve', {})
+                            }
+                          >
+                            Approve
+                          </Button>
+                          <Button
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() =>
+                              save('/rules/' + row.id + '/reject', {})
+                            }
+                          >
+                            Reject
+                          </Button>
+                        </>
+                      )}
+                    {manage && row.approvalStatus !== 'PENDING' && (
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          setCode(row.code);
+                          setName(row.name);
+                          setEffective('');
+                          setNumbers(
+                            Object.fromEntries(
+                              numericFields.map(([key]) => [
+                                key,
+                                String(row.config[key] ?? ''),
+                              ]),
+                            ),
+                          );
+                          setFlags(
+                            Object.fromEntries(
+                              booleanFields.map(([key]) => [
+                                key,
+                                !!row.config[key],
+                              ]),
+                            ),
+                          );
+                          setBreakMode(String(row.config.breakMode));
+                          setExceptions(
+                            (row.config.exceptions as
+                              | ExceptionRule[]
+                              | undefined) ?? [],
+                          );
+                          setOvertimeLimits(
+                            (row.config.overtimeLimits as
+                              | OvertimeLimits
+                              | undefined) ?? {
+                              ...defaultOvertimeLimits,
+                              holidayOvertime: !!row.config.overtimeOnOffDays,
+                              weeklyOffOvertime: !!row.config.overtimeOnOffDays,
+                            },
+                          );
+                          setWeeklyOffPattern(
+                            (row.config.weeklyOffPattern as
+                              | WeeklyOffPattern
+                              | undefined) ?? defaultPattern,
+                          );
+                          setBasis(
+                            String(
+                              row.config.calculationBasis ??
+                                'TOTAL_WORKING_HOURS',
+                            ),
+                          );
+                          setFlexibleStartWindow(
+                            (row.config.flexibleStartWindow as
+                              | FlexibleStartWindow
+                              | undefined) ?? {
+                              beforeMinutes: 0,
+                              afterMinutes: 0,
+                            },
+                          );
+                          setEnabled(row.config.enabled !== false);
+                          setFormOpen(true);
+                        }}
+                      >
+                        New version
+                      </Button>
                     )}
-                  {manage && row.approvalStatus !== 'PENDING' && (
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        setCode(row.code);
-                        setName(row.name);
-                        setEffective('');
-                        setNumbers(
-                          Object.fromEntries(
-                            numericFields.map(([key]) => [
-                              key,
-                              String(row.config[key] ?? ''),
-                            ]),
-                          ),
-                        );
-                        setFlags(
-                          Object.fromEntries(
-                            booleanFields.map(([key]) => [
-                              key,
-                              !!row.config[key],
-                            ]),
-                          ),
-                        );
-                        setBreakMode(String(row.config.breakMode));
-                        setExceptions(
-                          (row.config.exceptions as
-                            ExceptionRule[] | undefined) ?? [],
-                        );
-                        setOvertimeLimits(
-                          (row.config.overtimeLimits as
-                            OvertimeLimits | undefined) ?? {
-                            ...defaultOvertimeLimits,
-                            holidayOvertime: !!row.config.overtimeOnOffDays,
-                            weeklyOffOvertime: !!row.config.overtimeOnOffDays,
-                          },
-                        );
-                        setWeeklyOffPattern(
-                          (row.config.weeklyOffPattern as
-                            WeeklyOffPattern | undefined) ?? defaultPattern,
-                        );
-                        setBasis(
-                          String(
-                            row.config.calculationBasis ??
-                              'TOTAL_WORKING_HOURS',
-                          ),
-                        );
-                        setFlexibleStartWindow(
-                          (row.config.flexibleStartWindow as
-                            FlexibleStartWindow | undefined) ?? {
-                            beforeMinutes: 0,
-                            afterMinutes: 0,
-                          },
-                        );
-                        setEnabled(row.config.enabled !== false);
-                      }}
-                    >
-                      New version
-                    </Button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!data.ruleMasters.length && (
-          <p className="p-4 text-muted-foreground">No attendance rules.</p>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }
