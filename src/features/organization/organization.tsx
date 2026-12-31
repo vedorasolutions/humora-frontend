@@ -33,12 +33,32 @@ export function Organization({ section }: { section?: string }) {
       </Link>
     );
   }
+  const pageTitle =
+    active === 'profile'
+      ? 'Company Profile'
+      : active === 'branches'
+        ? 'Branch Master'
+        : active === 'holidays'
+          ? 'Holiday Master'
+          : active === 'weekly-offs'
+            ? 'Weekly Off Master'
+            : master
+              ? master[1] + ' Master'
+              : 'Organization';
   return (
     <main>
       <PageHeader
         icon="company"
-        title="Organization"
-        subtitle="Company details, reference data and working calendars"
+        title={pageTitle}
+        subtitle={
+          active === 'profile'
+            ? 'Manage company details and contact information.'
+            : active === 'holidays'
+              ? 'Configure company holidays by branch and date.'
+              : active === 'weekly-offs'
+                ? 'Configure weekly off days by branch.'
+                : 'Manage ' + pageTitle.toLowerCase() + ' records.'
+        }
       />
       <nav
         aria-label="Organization"

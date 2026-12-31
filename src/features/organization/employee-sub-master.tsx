@@ -22,9 +22,9 @@ function AddressMaster({ section }: { section?: string }) {
   return (
     <section>
       <PageHeader
-        title="Address Master"
+        title={location.title + ' Master'}
         icon="people"
-        subtitle="Maintain countries, states and cities used in employee addresses."
+        subtitle={'Manage ' + location.title.toLowerCase() + ' records used in employee addresses.'}
       />
       <nav
         className="workspace-tabs mb-4"

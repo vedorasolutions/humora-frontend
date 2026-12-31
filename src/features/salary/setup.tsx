@@ -1885,14 +1885,32 @@ export function SalarySetup({
     <div className="space-y-5">
       <PageHeader
         title={
-          active === 'structures'
-            ? 'Salary Structure'
-            : active === 'assignments'
-              ? 'Employee Salary Setup'
-              : 'Salary Setup'
+          active === 'components'
+            ? 'Salary Components'
+            : active === 'policies'
+              ? 'Salary Policies'
+              : active === 'structures'
+                ? 'Salary Structures'
+                : active === 'assignments'
+                  ? 'Employee Salary Setup'
+                  : active === 'approvals'
+                    ? 'Salary Approvals'
+                    : 'Salary Simulation'
         }
         icon="payroll"
-        subtitle="Build salary structures, simulate monthly amounts and approve employee salary revisions."
+        subtitle={
+          active === 'components'
+            ? 'Manage reusable earning and deduction components.'
+            : active === 'policies'
+              ? 'Configure salary calculation and payroll policies.'
+              : active === 'structures'
+                ? 'Build and maintain salary structures.'
+                : active === 'assignments'
+                  ? 'Assign salary structures and maintain employee revisions.'
+                  : active === 'approvals'
+                    ? 'Review and approve employee salary revisions.'
+                    : 'Simulate monthly salary amounts before applying changes.'
+        }
       />
       <nav className="workspace-tabs" aria-label="Salary setup">
         {sections.map(([key, label]) => (

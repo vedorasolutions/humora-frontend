@@ -1,13 +1,14 @@
 'use client';
 
 import { Loader } from '@/components/ui/loader';
-import { PageHeader } from '@/components/ui/workspace';
+import { PageHeader, StatusBadge } from '@/components/ui/workspace';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { apiRequest } from '@/lib/api-client';
 import { selected } from '@/lib/company';
 import { Button } from '@/components/ui/button';
+import { Plus } from 'lucide-react';
 import { useAccess } from '@/features/workspace/navigation';
 import { DailyVerification, MonthlyReview } from './review';
 
@@ -776,6 +777,7 @@ function ShiftGroups({
   busy: boolean;
   save: Save;
 }) {
+  const [formOpen, setFormOpen] = useState(false);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -1020,9 +1022,24 @@ function RuleMasters({
   const [overtimeLimits, setOvertimeLimits] = useState(defaultOvertimeLimits);
   const [exceptions, setExceptions] = useState<ExceptionRule[]>([]);
   const [enabled, setEnabled] = useState(true);
+  function startNewRule() {
+    setCode('');
+    setName('');
+    setEffective('');
+    setNumbers({});
+    setFlags({});
+    setBreakMode('PUNCHED');
+    setBasis('TOTAL_WORKING_HOURS');
+    setFlexibleStartWindow({ beforeMinutes: 0, afterMinutes: 0 });
+    setWeeklyOffPattern(defaultPattern);
+    setOvertimeLimits(defaultOvertimeLimits);
+    setExceptions([]);
+    setEnabled(true);
+    setFormOpen(true);
+  }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    await save('/rules', {
+    const result = await save('/rules', {
       code,
       name,
       effectiveFrom: effective,
@@ -1045,12 +1062,15 @@ function RuleMasters({
         enabled,
       },
     });
+    if (result !== undefined) setFormOpen(false);
   }
   return (
     <div className="space-y-4">
-      {manage && (
+      {manage && formOpen && (
         <form className={panel} onSubmit={submit}>
-          <h2 className="font-semibold">Attendance Rule Master</h2>
+          <h2 className="font-semibold">
+            {code ? 'Create new rule version' : 'Add attendance rule'}
+          </h2>
           <div className="grid gap-3 md:grid-cols-3">
             <Label name="Rule code">
               <input
@@ -1181,9 +1201,19 @@ function RuleMasters({
           />
           <OvertimeFields limits={overtimeLimits} change={setOvertimeLimits} />
           <ExceptionFields rules={exceptions} change={setExceptions} />
-          <Button type="submit" disabled={busy}>
-            Submit rule for approval
-          </Button>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => setFormOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={busy}>
+              {busy ? 'Saving…' : 'Save rule'}
+            </Button>
+          </div>
         </form>
       )}
       <div className="workspace-table overflow-x-auto">
@@ -3127,22 +3157,34 @@ export function Attendance({
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Attendance Management"
+        title={
+          active === 'rules'
+            ? 'Attendance Rule Master'
+            : active === 'shift-groups'
+              ? 'Shift Group Master'
+              : active === 'policies'
+                ? 'Attendance Policies'
+                : active === 'assignments'
+                  ? 'Attendance Assignments'
+                  : sections.find(([key]) => key === active)?.[1] ??
+                    'Attendance Management'
+        }
         icon="attendance"
-        subtitle="Capture punches, calculate records, verify exceptions and close attendance periods."
+        subtitle={
+          ['rules', 'shift-groups', 'policies', 'assignments'].includes(
+            active ?? '',
+          )
+            ? 'Manage ' +
+              (active === 'rules'
+                ? 'attendance rules and their settings.'
+                : active === 'shift-groups'
+                  ? 'shift groups and flexible shift windows.'
+                  : active === 'policies'
+                    ? 'attendance policies and effective dates.'
+                    : 'employee attendance policy assignments.')
+            : 'Capture punches, calculate records, verify exceptions and close attendance periods.'
+        }
       />
-      <nav aria-label="Attendance" className="workspace-tabs">
-        {sections.map(([key, label]) => (
-          <Link
-            key={key}
-            href={'/app/attendance?section=' + key}
-            aria-current={key === active ? 'page' : undefined}
-            className="workspace-tab"
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
       {active &&
         ['policies', 'rules', 'shift-groups'].includes(active) &&
         manage &&
@@ -3153,14 +3195,6 @@ export function Attendance({
           </p>
         )}
       <div className="flex flex-wrap gap-3 text-sm">
-        <Link className="underline" href="/app/time-leave">
-          Time & Leave
-        </Link>
-        {access('attendance.manage') && (
-          <Link className="underline" href="/app/settings">
-            Settings
-          </Link>
-        )}
         {active === 'assignments' && employeeId && (
           <Link
             className="underline"

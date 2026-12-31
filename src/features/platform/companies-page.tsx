@@ -13,7 +13,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { apiRequest } from '@/lib/api-client';
 import { enterCompany } from '@/lib/company';
 import type { AuthSession } from '@/lib/auth-api';
-import { companiesQuery, errorMessage } from './companies-api';
+import { companiesQuery, dashboardQuery, errorMessage } from './companies-api';
 
 const development = process.env.NODE_ENV === 'development';
 
@@ -113,6 +113,7 @@ export function CompaniesPage() {
       await queryClient.invalidateQueries({
         queryKey: companiesQuery.queryKey,
       });
+      await queryClient.invalidateQueries({ queryKey: dashboardQuery.queryKey });
     },
     onError: async (error) => {
       toast.error(errorMessage(error));
@@ -127,8 +128,12 @@ export function CompaniesPage() {
         method: 'PATCH',
         body: JSON.stringify({ status: input.status }),
       }),
-    onSuccess: async () =>
-      queryClient.invalidateQueries({ queryKey: companiesQuery.queryKey }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: companiesQuery.queryKey,
+      });
+      await queryClient.invalidateQueries({ queryKey: dashboardQuery.queryKey });
+    },
     onError: (error) => toast.error(errorMessage(error)),
   });
   const resendInvitation = useMutation({
@@ -146,10 +151,12 @@ export function CompaniesPage() {
           : 'Replacement invitation sent.',
       ),
     onError: (error) => toast.error(errorMessage(error)),
-    onSettled: () =>
-      queryClient.invalidateQueries({
+    onSettled: async () => {
+      await queryClient.invalidateQueries({
         queryKey: companiesQuery.queryKey,
-      }),
+      });
+      await queryClient.invalidateQueries({ queryKey: dashboardQuery.queryKey });
+    },
   });
   const list = useList(companies.data ?? [], (company) =>
     [company.name, company.status, company.adminEmail, company.slug].join(' '),

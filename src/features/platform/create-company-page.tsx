@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { apiRequest } from '@/lib/api-client';
-import { companiesQuery, errorMessage } from './companies-api';
+import { companiesQuery, dashboardQuery, errorMessage } from './companies-api';
 
 const fieldClass =
   'block h-11 w-full rounded-lg border border-border bg-surface-raised/60 px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted/70 hover:border-muted/60 focus:border-accent focus:ring-2 focus:ring-accent/15';
@@ -363,6 +363,7 @@ export function CreateCompanyPage() {
       await queryClient.invalidateQueries({
         queryKey: companiesQuery.queryKey,
       });
+      await queryClient.invalidateQueries({ queryKey: dashboardQuery.queryKey });
       router.push('/platform/companies');
     },
     onError: (err) => setError(errorMessage(err)),

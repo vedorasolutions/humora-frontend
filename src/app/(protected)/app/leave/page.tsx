@@ -20,11 +20,24 @@ function LeaveContent() {
       <PageHeader
         icon="leave"
         title={
-          configuration
-            ? 'Leave configuration'
-            : admin
+          configuration && tab === 'Leave Types'
+            ? 'Leave Types Master'
+            : configuration && tab === 'Leave Policies'
+              ? 'Leave Policy Master'
+              : configuration
+                ? 'Leave Assignments'
+                : admin
               ? 'Leave Management'
               : 'My Leaves'
+        }
+        subtitle={
+          configuration
+            ? tab === 'Leave Types'
+              ? 'Configure the leave types available to employees.'
+              : tab === 'Leave Policies'
+                ? 'Manage leave entitlements, accrual, carry-forward and encashment.'
+                : 'Assign leave policies to employees.'
+            : undefined
         }
       />
       <Leave

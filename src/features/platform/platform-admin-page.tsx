@@ -1,9 +1,8 @@
 'use client';
 
 import { Loader } from '@/components/ui/loader';
-import { PageHeader } from '@/components/ui/workspace';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -12,6 +11,7 @@ import {
   Building2,
   CircleCheck,
   Mail,
+  LayoutDashboard,
   PauseCircle,
   Plus,
   RefreshCw,
@@ -23,10 +23,14 @@ import {
 import { StatusBadge } from '@/components/ui/workspace';
 import { buttonVariants } from '@/components/ui/button';
 import {
+  dateKey,
+  fiscalYear,
+  fiscalYearLabel,
   periodLabel,
   periodRange,
   currentMonth,
   PeriodPicker,
+  type WorkspacePeriod,
 } from '../workspace/month';
 import {
   companiesQuery,
@@ -55,6 +59,111 @@ const activityLabels: Record<string, string> = {
   'system.tenants.invitation_resent': 'Invitation resent',
   'system.tenants.status_updated': 'Company status updated',
 };
+
+function AnimatedFigure({ value }: { value?: number }) {
+  const [display, setDisplay] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (value === undefined) {
+      setDisplay(null);
+      return;
+    }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setDisplay(value);
+      return;
+    }
+    const started = performance.now();
+    const duration = 650;
+    let frame = 0;
+    const animate = (now: number) => {
+      const progress = Math.min(1, (now - started) / duration);
+      setDisplay(Math.round(value * (1 - (1 - progress) ** 3)));
+      if (progress < 1) frame = requestAnimationFrame(animate);
+    };
+    frame = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+
+  return display === null ? (
+    <span
+      className="mt-2 block h-9 w-20 animate-pulse rounded-md bg-accent/15"
+      aria-label="Loading figure"
+      role="status"
+    />
+  ) : (
+    <strong className="mt-2 block text-3xl font-semibold tabular-nums">
+      {display.toLocaleString()}
+    </strong>
+  );
+}
+
+function DashboardPeriods({
+  period,
+  onChange,
+}: {
+  period: WorkspacePeriod;
+  onChange: (value: WorkspacePeriod) => void;
+}) {
+  const now = new Date();
+  const year = fiscalYear(now);
+  const end = dateKey(now);
+  const daysAgo = (days: number) =>
+    dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days));
+  const presets = [
+    { label: 'Today', start: end, end },
+    { label: '7 days', start: daysAgo(6), end },
+    { label: '30 days', start: daysAgo(29), end },
+    {
+      label: 'MTD',
+      start: dateKey(new Date(now.getFullYear(), now.getMonth(), 1)),
+      end,
+    },
+    {
+      label: 'QTD',
+      start: dateKey(
+        new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3, 1),
+      ),
+      end,
+    },
+    ...[year, year - 1, year - 2].map((value) => ({
+      label: fiscalYearLabel(value),
+      start: value + '-04-01',
+      end: value + 1 + '-03-31',
+    })),
+  ];
+  const selected = periodRange(period);
+  return (
+    <div className="dashboard-periods flex flex-wrap items-center justify-start gap-2.5">
+      <PeriodPicker period={period} onChange={onChange} showRange />
+      <div
+        className="dashboard-presets flex flex-wrap items-center gap-1 rounded-xl p-1"
+        aria-label="Quick date ranges"
+      >
+        {presets.map((preset) => {
+          const range = {
+            kind: 'range' as const,
+            start: preset.start,
+            end: preset.end,
+          };
+          const active =
+            selected.start === preset.start &&
+            selected.end === periodRange(range).end;
+          return (
+            <button
+              key={preset.label}
+              type="button"
+              className="rounded-lg px-3 py-2 text-xs font-semibold"
+              aria-pressed={active}
+              onClick={() => onChange(range)}
+            >
+              {preset.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 export function PlatformAdminPage() {
   const companies = useQuery(companiesQuery);
@@ -146,18 +255,24 @@ export function PlatformAdminPage() {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, 5);
   const metrics = [
-    { label: 'Total companies', value: rows.length, icon: Building2 },
+    {
+      label: 'Total companies',
+      value: companies.data ? rows.length : undefined,
+      icon: Building2,
+    },
     {
       label: 'Active companies',
-      value: distribution[0].count,
+      value: companies.data ? distribution[0].count : undefined,
       icon: CircleCheck,
     },
     {
       label: 'Total employees',
-      value: dashboard.data?.employeeCounts.reduce(
-        (sum, row) => sum + row.count,
-        0,
-      ),
+      value: dashboard.data
+        ? dashboard.data.employeeCounts.reduce(
+            (sum, row) => sum + row.count,
+            0,
+          )
+        : undefined,
       icon: Users,
     },
     {
@@ -165,22 +280,43 @@ export function PlatformAdminPage() {
       value: dashboard.data?.activeUsers,
       icon: UserCheck,
     },
-    { label: 'Pending invitations', value: pending.length, icon: Mail },
+    {
+      label: 'Pending invitations',
+      value: companies.data ? pending.length : undefined,
+      icon: Mail,
+    },
     {
       label: 'Inactive companies',
-      value: rows.length - distribution[0].count,
+      value: companies.data ? rows.length - distribution[0].count : undefined,
       icon: PauseCircle,
     },
   ];
 
   return (
     <main className="space-y-5">
-      <PageHeader
-        title="Platform overview"
-        icon="home"
-        subtitle="Monitor organizations, onboarding and platform operations."
-      >
-        <div className="flex gap-2">
+      <section className="dashboard-overview platform-dashboard-overview panel space-y-3.5 !p-4 sm:!p-5">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="dashboard-heading-icon grid size-11 shrink-0 place-items-center rounded-xl">
+              <LayoutDashboard size={23} strokeWidth={1.7} />
+            </span>
+            <div>
+              <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
+              <p className="mt-0.5 text-sm font-medium">
+                Welcome back, Platform!
+              </p>
+              <p className="dashboard-heading-subtitle mt-0.5 text-xs">
+                {now.toLocaleDateString('en-US', {
+                  weekday: 'short',
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                })}{' '}
+                · Platform Super Admin
+              </p>
+            </div>
+          </div>
+          <div className="flex gap-2">
           <button
             className={buttonVariants({ variant: 'outline' })}
             onClick={() => {
@@ -194,9 +330,10 @@ export function PlatformAdminPage() {
           <Link href="/platform/companies/new" className={buttonVariants()}>
             <Plus size={16} /> Create company
           </Link>
-        </div>
-      </PageHeader>
-      {companies.isPending && <Loader label="Loading companies" />}
+          </div>
+        </header>
+        <DashboardPeriods period={period} onChange={setPeriod} />
+      </section>
       {companies.isError && (
         <p role="alert" className="text-sm text-rose-500">
           {errorMessage(companies.error)}
@@ -208,28 +345,30 @@ export function PlatformAdminPage() {
           {errorMessage(dashboard.error)}
         </p>
       )}
+      <section aria-label="Platform snapshot" className="space-y-3">
+        <div className="flex items-center gap-3">
+          <h2 className="shrink-0 !text-lg">Platform snapshot</h2>
+          <div className="h-px flex-1 bg-border" aria-hidden />
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6">
+          {metrics.map(({ label, value, icon: Icon }) => (
+            <article key={label} className="workspace-metric platform-metric">
+              <div className="flex items-center justify-between gap-2 text-sm text-muted">
+                {label}
+                <span className="workflow-icon !size-9">
+                  <Icon size={16} />
+                </span>
+              </div>
+              <AnimatedFigure value={value} />
+              {label === 'Active users' && (
+                <p className="mt-1 text-xs text-muted">Valid company sessions</p>
+              )}
+            </article>
+          ))}
+        </div>
+      </section>
       {companies.isSuccess && (
         <>
-          <section className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
-            {metrics.map(({ label, value, icon: Icon }) => (
-              <article key={label} className="workspace-metric">
-                <div className="flex items-center justify-between gap-2 text-sm text-muted">
-                  {label}
-                  <span className="workflow-icon !size-9">
-                    <Icon size={16} />
-                  </span>
-                </div>
-                <strong className="mt-2 block text-3xl font-semibold tabular-nums">
-                  {value ?? '—'}
-                </strong>
-                {label === 'Active users' && (
-                  <p className="mt-1 text-xs text-muted">
-                    Valid company sessions
-                  </p>
-                )}
-              </article>
-            ))}
-          </section>
           <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
             <section className="panel">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -242,7 +381,6 @@ export function PlatformAdminPage() {
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <PeriodPicker period={period} onChange={setPeriod} showRange />
                   {period.kind === 'month' && (
                     <select
                       aria-label="Growth period"

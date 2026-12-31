@@ -6,7 +6,7 @@ import {
   Check,
   Moon,
   RotateCcw,
-  SlidersHorizontal,
+  Settings,
   Sun,
   X,
 } from 'lucide-react';
@@ -148,7 +148,7 @@ export function ThemeCustomizer({
         aria-expanded={open}
         onClick={() => setOpen(true)}
       >
-        <SlidersHorizontal size={19} />
+        <Settings size={19} />
       </Button>
       {open &&
         createPortal(

@@ -14,10 +14,8 @@ import {
   X,
   LayoutDashboard,
   Plus,
-  Search,
   ChevronDown,
   Sparkle,
-  CircleHelp,
   Bell,
   CircleUserRound,
 } from 'lucide-react';
@@ -73,7 +71,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
     queryFn: getSession,
   });
   const platform = !selected && auth?.session.scope === 'PLATFORM';
-  const [search, setSearch] = useState('');
   const context = useQuery({
     queryKey: ['workspace', auth?.session.id, selected?.company],
     queryFn: () => apiRequest<Workspace>('/tenant-admin/context'),
@@ -108,11 +105,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       ? functionalNavigation(context.data.permissions, hasReports)
       : [];
   const current = items.find((item) => item.href === path);
-  const results = items.filter((i) =>
-    i.title.toLowerCase().includes(search.trim().toLowerCase()),
-  );
   const company = platform ? 'Platform Super Admin' : context.data?.companyName;
-  const date = new Date();
   function closeMenu(e: React.FocusEvent<HTMLDetailsElement>) {
     if (!e.currentTarget.contains(e.relatedTarget))
       e.currentTarget.open = false;
@@ -258,123 +251,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </Button>
         </div>
         {platform ? (
-          <>
-            <div className="min-w-0 flex-1">
-              <p className="neon-heading truncate font-semibold tracking-tight sm:text-lg">
-                <span className="hidden sm:inline">Welcome back, </span>
-                {auth.user.name.split(' ')[0]}
-                <span className="hidden sm:inline">!</span>
-              </p>
-              <p className="truncate text-xs text-muted">
-                <span className="hidden sm:inline">
-                  {date.toLocaleDateString('en-US', {
-                    weekday: 'short',
-                    month: 'short',
-                    day: 'numeric',
-                    year: 'numeric',
-                  })}{' '}
-                  ·{' '}
-                </span>
-                {company}
-              </p>
-            </div>
-            <details
-              className="relative hidden md:block"
-              onBlur={closeMenu}
-              key={path + 'search'}
-              onToggle={(e) => {
-                if (e.currentTarget.open)
-                  e.currentTarget.querySelector('input')?.focus();
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') e.currentTarget.open = false;
-              }}
-            >
-              <summary className="flex h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-xs text-muted xl:w-64">
-                <Search size={14} />
-                Search pages…
-              </summary>
-              <div className="popover right-0 mt-2 w-64">
-                <input
-                  type="search"
-                  aria-label="Find a page"
-                  className="field mb-1 w-full"
-                  placeholder="Find a page"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-                {results.map((i) => (
-                  <Link
-                    key={i.href}
-                    className="nav-link"
-                    aria-current={path === i.href ? 'page' : undefined}
-                    href={i.href}
-                    onClick={(e) => {
-                      e.currentTarget
-                        .closest('details')
-                        ?.removeAttribute('open');
-                      setSearch('');
-                    }}
-                  >
-                    {i.title}
-                  </Link>
-                ))}
-                {!results.length && (
-                  <p className="p-2 text-muted">No matching pages</p>
-                )}
-              </div>
-            </details>
-            <details
-              className="relative"
-              onBlur={closeMenu}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') e.currentTarget.open = false;
-              }}
-            >
-              <summary
-                aria-label="Quick actions"
-                className="flex h-9 items-center gap-1 rounded-lg border border-accent/60 px-2 text-xs font-medium text-accent"
-              >
-                <Plus size={15} />
-                <span className="hidden sm:inline">Quick Actions</span>
-                <ChevronDown size={13} />
-              </summary>
-              <div className="popover right-0 mt-2 w-52">
-                {sidebarItems
-                  .filter((i) => i.href !== current?.href)
-                  .reverse()
-                  .slice(0, 5)
-                  .map((i) => (
-                    <Link
-                      key={i.href}
-                      href={i.href}
-                      className="nav-link"
-                      onClick={(e) => {
-                        e.currentTarget
-                          .closest('details')
-                          ?.removeAttribute('open');
-                      }}
-                    >
-                      <i.icon size={15} />
-                      {i.title}
-                    </Link>
-                  ))}
-              </div>
-            </details>
-
-            <details
-              className="relative hidden min-[960px]:block"
-              onBlur={closeMenu}
-            >
-              <summary aria-label="Help" className="flex text-muted">
-                <CircleHelp size={18} />
-              </summary>
-              <p className="popover right-0 mt-3 w-64 !p-4">
-                Use the sidebar to open pages available to your account. Select
-                your profile in the header to sign out.
-              </p>
-            </details>
-          </>
+          <div className="flex-1" aria-hidden />
         ) : (
           <>
             <div className="flex-1" aria-hidden />

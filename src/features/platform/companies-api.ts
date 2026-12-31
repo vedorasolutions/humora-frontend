@@ -17,6 +17,8 @@ interface Company {
 export const companiesQuery = queryOptions({
   queryKey: ['platform-admin', 'companies'],
   queryFn: () => apiRequest<Company[]>('/platform-admin/companies'),
+  staleTime: 30_000,
+  gcTime: 5 * 60_000,
 });
 
 export function errorMessage(error: unknown): string {
@@ -41,7 +43,8 @@ export const dashboardQuery = queryOptions({
   queryKey: ['platform-admin', 'dashboard'],
   queryFn: () =>
     apiRequest<PlatformDashboard>('/platform-admin/companies/dashboard'),
-  staleTime: 0,
+  staleTime: 30_000,
+  gcTime: 5 * 60_000,
 });
 
 interface PlatformHealth {
